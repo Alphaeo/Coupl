@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '@/lib/supabase';
-import { c, s } from '@/lib/ui';
+import { c, f, s } from '@/lib/ui';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -18,26 +19,30 @@ export default function Login() {
       : await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) setMsg(error.message);
-    else if (signUp && !data.session) setMsg('Vérifie ta boîte mail pour confirmer ton compte.');
+    else if (signUp && !data.session) setMsg('Compte créé : confirme ton adresse via le mail reçu, puis connecte-toi.');
   }
 
   return (
-    <View style={[s.screen, { justifyContent: 'center' }]}>
-      <Text style={[s.h1, { fontSize: 40 }]}>Duo</Text>
-      <Text style={[s.muted, { marginBottom: 40 }]}>Le budget et la maison, à deux.</Text>
-      <TextInput style={s.input} placeholder="Email" placeholderTextColor={c.muted}
-        autoCapitalize="none" keyboardType="email-address" autoComplete="email"
-        value={email} onChangeText={setEmail} />
-      <TextInput style={s.input} placeholder="Mot de passe" placeholderTextColor={c.muted}
-        secureTextEntry autoComplete={signUp ? 'new-password' : 'current-password'}
-        value={password} onChangeText={setPassword} />
-      {msg && <Text style={s.error}>{msg}</Text>}
-      <Pressable style={[s.button, busy && { opacity: 0.5 }]} disabled={busy} onPress={submit}>
-        <Text style={s.buttonText}>{signUp ? 'Créer mon compte' : 'Se connecter'}</Text>
-      </Pressable>
-      <Text style={s.link} onPress={() => setSignUp(!signUp)}>
-        {signUp ? "J'ai déjà un compte" : 'Créer un compte'}
-      </Text>
-    </View>
+    <SafeAreaView style={s.screen}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 12 }}>
+        <View style={{ marginBottom: 32, gap: 8 }}>
+          <Text style={{ fontFamily: f.display, fontSize: 56, color: c.accent, letterSpacing: -2 }}>Duo</Text>
+          <Text style={[s.text, { color: c.muted, fontSize: 18 }]}>Le budget, la maison et l’agenda, à deux.</Text>
+        </View>
+        <TextInput style={s.input} placeholder="Adresse e-mail" placeholderTextColor={c.muted}
+          autoCapitalize="none" keyboardType="email-address" autoComplete="email"
+          value={email} onChangeText={setEmail} />
+        <TextInput style={s.input} placeholder="Mot de passe" placeholderTextColor={c.muted}
+          secureTextEntry autoComplete={signUp ? 'new-password' : 'current-password'}
+          value={password} onChangeText={setPassword} />
+        {msg && <Text style={s.error}>{msg}</Text>}
+        <Pressable style={[s.button, busy && { opacity: 0.5 }]} disabled={busy} onPress={submit}>
+          <Text style={s.buttonText}>{signUp ? 'Créer mon compte' : 'Se connecter'}</Text>
+        </Pressable>
+        <Text style={s.link} onPress={() => { setSignUp(!signUp); setMsg(null); }}>
+          {signUp ? 'J’ai déjà un compte' : 'Pas encore de compte ? En créer un'}
+        </Text>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }

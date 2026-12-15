@@ -20,13 +20,21 @@ AppState.addEventListener('change', (state) => {
   else supabase.auth.stopAutoRefresh();
 });
 
-export type Member = { user_id: string; name: string };
+export type Member = { user_id: string; name: string; salary_cents: number };
+export type Category = { id: string; name: string; icon: string; limit_cents: number };
 export type Expense = {
   id: string;
   paid_by: string;
   amount_cents: number;
-  category: string;
+  category_id: string | null;
   note: string | null;
   spent_on: string;
 };
-export type Chore = { id: string; title: string; assigned_to: string | null; done: boolean };
+export type Chore = {
+  id: string; title: string; category: string; weekly: boolean;
+  assigned_to: string | null; done_at: string | null;
+};
+export type CalendarEvent = {
+  id: string; title: string; day: string; at: string | null; who: string | null;
+  kind: string | null; place: string | null; notes: string | null;
+};

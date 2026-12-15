@@ -10,6 +10,13 @@
   },
   "exclude": [
     "**/*.check.ts",
-    "node_modules"
+    "node_modules",
+    "supabase"
+  ],
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
   ]
 }

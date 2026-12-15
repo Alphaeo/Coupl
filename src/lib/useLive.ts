@@ -1,18 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { supabase } from './supabase';
 
+type Table = 'expenses' | 'chores' | 'budget_categories' | 'events' | 'members';
+
 // Loads rows and reloads them whenever the partner (or I) change the table.
-export function useLive<T>(table: 'expenses' | 'chores', query: () => PromiseLike<{ data: T[] | null }>) {
+export function useLive<T>(table: Table, query: () => PromiseLike<{ data: T[] | null }>) {
   const [rows, setRows] = useState<T[]>([]);
-  const reload = useCallback(() => { query().then((r) => setRows(r.data ?? [])); }, [query]);
+  const [loaded, setLoaded] = useState(false);
+  const id = useId(); // several screens watch the same table: one channel each
+  const reload = useCallback(() => { query().then((r) => { setRows(r.data ?? []); setLoaded(true); }); }, [query]);
 
   useEffect(() => {
     reload();
-    const ch = supabase.channel(table)
+    const ch = supabase.channel(`${table}:${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table }, reload)
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [table, reload]);
+  }, [table, id, reload]);
 
-  return { rows, reload };
+  return { rows, loaded, reload };
 }

@@ -1,71 +1,112 @@
-import { router } from 'expo-router';
-import { useCallback } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
-import { nameOf, useCouple } from '@/lib/couple';
-import { balance, euros } from '@/lib/money';
-import { supabase, type Expense } from '@/lib/supabase';
-import { s } from '@/lib/ui';
+import { useCallback, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import Chip from '@/components/Chip';
+import IconBubble from '@/components/IconBubble';
+import Skeleton from '@/components/Skeleton';
+import { useCouple } from '@/lib/couple';
+import { euros, parseCents } from '@/lib/money';
+import { supabase, type Category, type Member } from '@/lib/supabase';
+import { c, f, s, type IconName } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
 
-const monthStart = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-};
+const SUGGESTIONS: [IconName, string][] = [
+  ['home-outline', 'Logement'], ['cart-outline', 'Courses'], ['car-outline', 'Transport'],
+  ['flash-outline', 'Énergie'], ['phone-portrait-outline', 'Abonnements'], ['wine-outline', 'Sorties'],
+  ['medkit-outline', 'Santé'], ['airplane-outline', 'Vacances'], ['gift-outline', 'Cadeaux'],
+  ['trending-up-outline', 'Épargne'],
+];
+
+// Amount field that saves when editing ends.
+function AmountInput({ cents, onSave, editable = true }:
+  { cents: number; onSave: (cents: number) => void; editable?: boolean }) {
+  const [text, setText] = useState(cents ? (cents / 100).toString().replace('.', ',') : '');
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: 10,
+      backgroundColor: editable ? c.bg : 'transparent' }}>
+      <TextInput
+        style={[s.num, { minWidth: 70, textAlign: 'right', paddingVertical: 8, color: editable ? c.text : c.muted }]}
+        keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.muted} editable={editable}
+        value={text} onChangeText={setText}
+        onEndEditing={() => onSave(text.trim() ? parseCents(text) ?? cents : 0)} />
+      <Text style={s.muted}>€</Text>
+    </View>
+  );
+}
 
 export default function Budget() {
   const couple = useCouple();
-  const query = useCallback(() => supabase.from('expenses').select('*')
-    .gte('spent_on', monthStart()).order('spent_on', { ascending: false }), []);
-  const { rows } = useLive<Expense>('expenses', query);
+  const membersQuery = useCallback(() => supabase.from('members').select('user_id, name, salary_cents'), []);
+  const catQuery = useCallback(() => supabase.from('budget_categories').select('*').order('created_at'), []);
+  const { rows: members } = useLive<Member>('members', membersQuery);
+  const { rows: cats, loaded } = useLive<Category>('budget_categories', catQuery);
+  const [name, setName] = useState('');
 
-  const total = rows.reduce((t, e) => t + e.amount_cents, 0);
-  const b = balance(rows, couple.me.user_id);
-  const partner = couple.partner?.name ?? 'ton/ta partenaire';
-  const byCategory = Object.entries(
-    rows.reduce<Record<string, number>>((acc, e) => ({ ...acc, [e.category]: (acc[e.category] ?? 0) + e.amount_cents }), {}),
-  ).sort((a, z) => z[1] - a[1]);
+  const income = members.reduce((t, m) => t + m.salary_cents, 0);
+  const planned = cats.reduce((t, k) => t + k.limit_cents, 0);
+  const left = income - planned;
+  const suggestions = SUGGESTIONS.filter(([, n]) => !cats.some((k) => k.name === n));
+
+  const addCategory = (icon: IconName, n: string) => {
+    if (!n.trim()) return;
+    supabase.from('budget_categories').insert({ couple_id: couple.coupleId, name: n.trim(), icon }).then();
+  };
 
   return (
-    <View style={s.screen}>
-      <FlatList
-        data={rows}
-        keyExtractor={(e) => e.id}
-        ListHeaderComponent={
-          <View style={{ marginBottom: 24 }}>
-            <Text style={s.label}>Ce mois-ci</Text>
-            <Text style={[s.h1, { fontSize: 44 }]}>{euros(total)}</Text>
-            <Text style={s.muted}>
-              {b === 0 ? 'Vous êtes quittes.'
-                : b > 0 ? `${partner} te doit ${euros(b)}`
-                : `Tu dois ${euros(-b)} à ${partner}`}
-            </Text>
-            {byCategory.length > 0 && (
-              <View style={{ marginTop: 24 }}>
-                {byCategory.map(([cat, cents]) => (
-                  <View key={cat} style={s.row}>
-                    <Text style={s.text}>{cat}</Text>
-                    <Text style={s.text}>{euros(cents)}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-            <Text style={[s.label, { marginTop: 32 }]}>Dépenses</Text>
+    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <View style={[s.card, { backgroundColor: c.accent, borderColor: c.accent }]}>
+        <Text style={[s.label, { color: c.onAccent, opacity: 0.8 }]}>Reste à répartir ce mois</Text>
+        <Text style={[s.hero, { color: c.onAccent }]}>{euros(left)}</Text>
+        <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' }}>
+          <View style={{ height: 8, width: `${income ? Math.min(planned / income, 1) * 100 : 0}%`,
+            backgroundColor: left < 0 ? c.warning : c.onAccent }} />
+        </View>
+        <Text style={{ fontFamily: f.body, color: c.onAccent, opacity: 0.9 }}>
+          {left < 0 ? `Plafonds au-dessus des revenus de ${euros(-left)}` : `${euros(planned)} prévus sur ${euros(income)} de revenus`}
+        </Text>
+      </View>
+
+      <View style={s.card}>
+        <Text style={s.label}>Revenus mensuels nets</Text>
+        {members.map((m) => (
+          <View key={m.user_id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={s.strong}>{m.name}{m.user_id === couple.me.user_id ? ' (toi)' : ''}</Text>
+            <AmountInput key={m.salary_cents} cents={m.salary_cents} editable={m.user_id === couple.me.user_id}
+              onSave={(v) => supabase.from('members').update({ salary_cents: v }).eq('user_id', m.user_id).then()} />
           </View>
-        }
-        renderItem={({ item }) => (
-          <Pressable style={s.row} onPress={() => router.push({ pathname: '/add-expense', params: { id: item.id } })}>
-            <View>
-              <Text style={s.text}>{item.note || item.category}</Text>
-              <Text style={s.muted}>{nameOf(couple, item.paid_by)} · {item.spent_on}</Text>
-            </View>
-            <Text style={s.text}>{euros(item.amount_cents)}</Text>
-          </Pressable>
+        ))}
+      </View>
+
+      <View style={[s.card, { gap: 0 }]}>
+        <Text style={[s.label, { marginBottom: 4 }]}>Plafonds par catégorie</Text>
+        {!loaded && <Skeleton />}
+        {loaded && cats.length === 0 && (
+          <Text style={[s.muted, { paddingVertical: 8 }]}>Ajoute vos premières catégories avec les suggestions ci-dessous.</Text>
         )}
-        ListEmptyComponent={<Text style={s.muted}>Aucune dépense ce mois-ci.</Text>}
-      />
-      <Pressable style={s.button} onPress={() => router.push('/add-expense')}>
-        <Text style={s.buttonText}>Ajouter une dépense</Text>
-      </Pressable>
-    </View>
+        {cats.map((k, i) => (
+          <Pressable key={k.id} style={[s.row, i === cats.length - 1 && { borderBottomWidth: 0 }]}
+            onLongPress={() => supabase.from('budget_categories').delete().eq('id', k.id).then()}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <IconBubble name={k.icon as IconName} />
+              <Text style={s.strong} numberOfLines={1}>{k.name}</Text>
+            </View>
+            <AmountInput key={k.limit_cents} cents={k.limit_cents}
+              onSave={(v) => supabase.from('budget_categories').update({ limit_cents: v }).eq('id', k.id).then()} />
+          </Pressable>
+        ))}
+      </View>
+
+      {suggestions.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <Text style={s.label}>Ajouter une catégorie</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {suggestions.map(([icon, n]) => <Chip key={n} icon={icon} label={n} on={false} onPress={() => addCategory(icon, n)} />)}
+          </View>
+        </View>
+      )}
+      <TextInput style={s.input} placeholder="Autre catégorie, ex. Animaux" placeholderTextColor={c.muted}
+        value={name} onChangeText={setName} returnKeyType="done"
+        onSubmitEditing={() => { addCategory('pricetag-outline', name); setName(''); }} />
+      {cats.length > 0 && <Text style={[s.muted, { textAlign: 'center' }]}>Appui long sur une catégorie pour la supprimer</Text>}
+    </ScrollView>
   );
 }
