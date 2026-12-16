@@ -1,6 +1,7 @@
 import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
+import type { Split } from './money';
 
 export const supabase = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
@@ -39,3 +40,7 @@ export type CalendarEvent = {
   kind: string | null; place: string | null; notes: string | null;
 };
 export type Grocery = { id: string; item: string; done: boolean };
+export type CoupleSettings = Split & { settled_at: string | null };
+export type Recurring = {
+  id: string; label: string; amount_cents: number; category_id: string | null; paid_by: string; day: number;
+};

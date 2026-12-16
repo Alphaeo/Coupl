@@ -13,10 +13,21 @@ export function parseCents(input: string): number | null {
   return Math.round(n * 100);
 }
 
-// 50/50 split. > 0: `me` is owed that amount by the partner; < 0: `me` owes it.
-// ponytail: fixed 50/50, add a per-expense share column for income-based splits.
-export function balance(expenses: Expense[], me: string): number {
+export type Split = { split_mode: 'equal' | 'income' | 'custom'; split_pct: number; split_owner: string | null };
+
+// Share of each expense that `me` should bear, 0..1.
+export function myShare(split: Split, me: string, mySalary: number, partnerSalary: number): number {
+  if (split.split_mode === 'income') {
+    const total = mySalary + partnerSalary;
+    return total > 0 ? mySalary / total : 0.5;
+  }
+  if (split.split_mode === 'custom') return split.split_owner === me ? split.split_pct / 100 : 1 - split.split_pct / 100;
+  return 0.5;
+}
+
+// > 0: `me` is owed that amount by the partner; < 0: `me` owes it.
+export function balance(expenses: Expense[], me: string, share = 0.5): number {
   let b = 0;
-  for (const e of expenses) b += (e.paid_by === me ? 1 : -1) * e.amount_cents / 2;
+  for (const e of expenses) b += e.paid_by === me ? e.amount_cents * (1 - share) : -e.amount_cents * share;
   return Math.round(b);
 }

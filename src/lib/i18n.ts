@@ -70,6 +70,35 @@ const fr = {
   invite: 'Rejoins-moi sur Coupl avec le code {c}', advisorDesc: 'Des idées à partir de vos données',
   offers: 'Offres et bons plans', offersSoon: 'Bientôt : des offres pensées pour les couples.', soon: 'Bientôt',
   version: 'Coupl · version {v}',
+  forgot: 'Mot de passe oublié ?', resetTitle: 'Réinitialiser le mot de passe', sendCode: 'Recevoir un code',
+  codeSent: 'Code envoyé à {e}. Regarde aussi dans les spams.', otpPh: 'Code reçu par e-mail', verifyCode: 'Valider le code',
+  backToSignIn: 'Retour à la connexion', needEmail: 'Entre ton adresse e-mail.',
+  newPasswordTitle: 'Choisis un nouveau mot de passe', newPassword: 'Nouveau mot de passe', savePassword: 'Enregistrer le mot de passe',
+  passwordTooShort: 'Au moins 6 caractères.',
+
+  split: 'Partage des dépenses', splitEqual: '50/50', splitIncome: 'Au prorata des revenus', splitCustom: 'Personnalisé',
+  myPartPh: 'Ma part en %', splitInfo: 'Tu prends en charge {p} % de chaque dépense.',
+  settleUp: 'On est quittes', settleConfirm: 'Remettre le solde à zéro ? Les dépenses restent dans l’historique.',
+  cancel: 'Annuler', confirm: 'Confirmer', sinceDate: 'Depuis le {d}',
+
+  sixMonths: '6 derniers mois', spentIn: 'Dépensé en {m}', expensesOf: 'Dépenses de {m}', noExpensesMonth: 'Aucune dépense ce mois-là.',
+
+  recurring: 'Dépenses récurrentes', recurringDesc: '{x} par mois, ajoutés automatiquement',
+  recurringEmpty: 'Loyer, abonnements, crédit… Saisis-les une fois : elles s’ajoutent toutes seules chaque mois.',
+  manage: 'Gérer', labelPh: 'Libellé, ex. Loyer', dayPh: 'Jour du mois (1-31)', everyMonthOn: 'Le {d} de chaque mois',
+  addRecurring: 'Ajouter la dépense récurrente', badDay: 'Jour entre 1 et 31.', needLabel: 'Indique un libellé.',
+  recurringHint: 'Appui long pour supprimer · ajoutée dans la nuit du jour prévu',
+
+  notifications: 'Rappels et résumé', notifDesc: 'Rendez-vous la veille et 1 h avant, résumé le dimanche soir',
+  notifDenied: 'Notifications refusées : autorise-les dans les réglages du téléphone.',
+  remindTomorrow: 'Demain : {title}', remindSoon: 'Dans 1 h : {title}',
+  weekReadyTitle: 'Votre semaine à deux', weekReadyBody: 'Le résumé de la semaine est prêt.',
+
+  theme: 'Apparence', themeSystem: 'Système', themeLight: 'Clair', themeDark: 'Sombre',
+
+  weekSummary: 'Résumé de la semaine', weekSpent: 'Dépensé cette semaine', choresDone: 'Tâches faites',
+  choresDoneOf: '{done} sur {total}', comingUp: 'Dans les 7 prochains jours', nothingComing: 'Rien de prévu.',
+  monthLeft: 'Reste du budget ce mois-ci', seeSummary: 'Voir le résumé', summaryTeaser: 'C’est le week-end : faites le point sur votre semaine.',
 };
 
 type Key = keyof typeof fr;
@@ -142,6 +171,35 @@ const en: Record<Key, string> = {
   invite: 'Join me on Coupl with the code {c}', advisorDesc: 'Ideas based on your data',
   offers: 'Offers and deals', offersSoon: 'Coming soon: offers made for couples.', soon: 'Soon',
   version: 'Coupl · version {v}',
+  forgot: 'Forgot password?', resetTitle: 'Reset password', sendCode: 'Get a code',
+  codeSent: 'Code sent to {e}. Check your spam too.', otpPh: 'Code from the email', verifyCode: 'Confirm the code',
+  backToSignIn: 'Back to sign in', needEmail: 'Enter your email address.',
+  newPasswordTitle: 'Choose a new password', newPassword: 'New password', savePassword: 'Save password',
+  passwordTooShort: 'At least 6 characters.',
+
+  split: 'Expense split', splitEqual: '50/50', splitIncome: 'By income', splitCustom: 'Custom',
+  myPartPh: 'My share in %', splitInfo: 'You cover {p}% of each expense.',
+  settleUp: 'We’re even', settleConfirm: 'Reset the balance to zero? Expenses stay in the history.',
+  cancel: 'Cancel', confirm: 'Confirm', sinceDate: 'Since {d}',
+
+  sixMonths: 'Last 6 months', spentIn: 'Spent in {m}', expensesOf: '{m} expenses', noExpensesMonth: 'No expenses that month.',
+
+  recurring: 'Recurring expenses', recurringDesc: '{x} a month, added automatically',
+  recurringEmpty: 'Rent, subscriptions, loans… Enter them once and they’re added every month.',
+  manage: 'Manage', labelPh: 'Label, e.g. Rent', dayPh: 'Day of month (1-31)', everyMonthOn: 'Day {d} of every month',
+  addRecurring: 'Add recurring expense', badDay: 'Day between 1 and 31.', needLabel: 'Enter a label.',
+  recurringHint: 'Long-press to delete · added overnight on the due day',
+
+  notifications: 'Reminders and summary', notifDesc: 'Appointments the day before and 1 h before, summary on Sunday evening',
+  notifDenied: 'Notifications are blocked: allow them in your phone settings.',
+  remindTomorrow: 'Tomorrow: {title}', remindSoon: 'In 1 h: {title}',
+  weekReadyTitle: 'Your week together', weekReadyBody: 'Your weekly summary is ready.',
+
+  theme: 'Appearance', themeSystem: 'System', themeLight: 'Light', themeDark: 'Dark',
+
+  weekSummary: 'Weekly summary', weekSpent: 'Spent this week', choresDone: 'Chores done',
+  choresDoneOf: '{done} of {total}', comingUp: 'Next 7 days', nothingComing: 'Nothing planned.',
+  monthLeft: 'Budget left this month', seeSummary: 'See the summary', summaryTeaser: 'It’s the weekend: look back on your week.',
 };
 
 const ko: Record<Key, string> = {
@@ -212,6 +270,35 @@ const ko: Record<Key, string> = {
   invite: 'Coupl에서 함께해요! 코드: {c}', advisorDesc: '우리 데이터를 바탕으로 한 아이디어',
   offers: '혜택 및 할인', offersSoon: '곧 커플을 위한 혜택이 준비돼요.', soon: '곧 출시',
   version: 'Coupl · 버전 {v}',
+  forgot: '비밀번호를 잊으셨나요?', resetTitle: '비밀번호 재설정', sendCode: '코드 받기',
+  codeSent: '{e}(으)로 코드를 보냈어요. 스팸함도 확인하세요.', otpPh: '이메일로 받은 코드', verifyCode: '코드 확인',
+  backToSignIn: '로그인으로 돌아가기', needEmail: '이메일 주소를 입력하세요.',
+  newPasswordTitle: '새 비밀번호를 정하세요', newPassword: '새 비밀번호', savePassword: '비밀번호 저장',
+  passwordTooShort: '6자 이상 입력하세요.',
+
+  split: '지출 분담', splitEqual: '50/50', splitIncome: '수입 비례', splitCustom: '직접 설정',
+  myPartPh: '내 부담 비율 (%)', splitInfo: '각 지출의 {p}%를 부담해요.',
+  settleUp: '정산 완료', settleConfirm: '잔액을 0으로 초기화할까요? 지출 내역은 그대로 남아요.',
+  cancel: '취소', confirm: '확인', sinceDate: '{d}부터',
+
+  sixMonths: '최근 6개월', spentIn: '{m} 지출', expensesOf: '{m} 지출 내역', noExpensesMonth: '그달에는 지출이 없어요.',
+
+  recurring: '정기 지출', recurringDesc: '매달 {x}, 자동으로 추가돼요',
+  recurringEmpty: '월세, 구독, 대출… 한 번만 입력하면 매달 자동으로 추가돼요.',
+  manage: '관리', labelPh: '항목명, 예: 월세', dayPh: '매달 날짜 (1-31)', everyMonthOn: '매달 {d}일',
+  addRecurring: '정기 지출 추가', badDay: '1에서 31 사이로 입력하세요.', needLabel: '항목명을 입력하세요.',
+  recurringHint: '길게 눌러 삭제 · 지정한 날 밤에 추가돼요',
+
+  notifications: '알림 및 요약', notifDesc: '예약 전날과 1시간 전, 일요일 저녁 주간 요약',
+  notifDenied: '알림이 꺼져 있어요. 휴대폰 설정에서 허용하세요.',
+  remindTomorrow: '내일: {title}', remindSoon: '1시간 후: {title}',
+  weekReadyTitle: '우리의 한 주', weekReadyBody: '이번 주 요약이 준비됐어요.',
+
+  theme: '화면 모드', themeSystem: '시스템', themeLight: '라이트', themeDark: '다크',
+
+  weekSummary: '주간 요약', weekSpent: '이번 주 지출', choresDone: '완료한 집안일',
+  choresDoneOf: '{total}개 중 {done}개', comingUp: '앞으로 7일', nothingComing: '예정된 일정이 없어요.',
+  monthLeft: '이번 달 남은 예산', seeSummary: '요약 보기', summaryTeaser: '주말이에요. 이번 주를 돌아보세요.',
 };
 
 export type Lang = 'fr' | 'en' | 'ko';

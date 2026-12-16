@@ -1,3 +1,5 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Chip from '@/components/Chip';
@@ -6,7 +8,7 @@ import Skeleton from '@/components/Skeleton';
 import { useCouple } from '@/lib/couple';
 import { tk, t } from '@/lib/i18n';
 import { euros, parseCents } from '@/lib/money';
-import { supabase, type Category, type Member } from '@/lib/supabase';
+import { supabase, type Category, type Member, type Recurring } from '@/lib/supabase';
 import { c, f, s, type IconName } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
 
@@ -41,6 +43,9 @@ export default function Budget() {
   const catQuery = useCallback(() => supabase.from('budget_categories').select('*').order('created_at'), []);
   const { rows: members } = useLive<Member>('members', membersQuery);
   const { rows: cats, loaded } = useLive<Category>('budget_categories', catQuery);
+  const recQuery = useCallback(() => supabase.from('recurring').select('*'), []);
+  const { rows: recurring } = useLive<Recurring>('recurring', recQuery);
+  const weekend = [0, 6].includes(new Date().getDay());
   const [name, setName] = useState('');
 
   const income = members.reduce((t, m) => t + m.salary_cents, 0);
@@ -67,6 +72,17 @@ export default function Budget() {
           {left < 0 ? t('overIncome', { x: euros(-left) }) : t('plannedOf', { a: euros(planned), b: euros(income) })}
         </Text>
       </View>
+
+      {weekend && (
+        <Pressable onPress={() => router.push('/summary')} style={({ pressed }) => [s.card, { flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
+          <IconBubble name="sparkles-outline" />
+          <View style={{ flex: 1 }}>
+            <Text style={s.strong}>{t('weekSummary')}</Text>
+            <Text style={s.muted}>{t('summaryTeaser')}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={c.muted} />
+        </Pressable>
+      )}
 
       <View style={s.card}>
         <Text style={s.label}>{t('income')}</Text>
@@ -97,6 +113,17 @@ export default function Budget() {
           </Pressable>
         ))}
       </View>
+
+      <Pressable onPress={() => router.push('/recurring')} style={({ pressed }) => [s.card, { flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
+        <IconBubble name="repeat-outline" />
+        <View style={{ flex: 1 }}>
+          <Text style={s.strong}>{t('recurring')}</Text>
+          <Text style={s.muted} numberOfLines={2}>
+            {recurring.length ? t('recurringDesc', { x: euros(recurring.reduce((sum, r) => sum + r.amount_cents, 0)) }) : t('recurringEmpty')}
+          </Text>
+        </View>
+        <Text style={[s.link, { padding: 0 }]}>{t('manage')}</Text>
+      </Pressable>
 
       {suggestions.length > 0 && (
         <View style={{ gap: 8 }}>

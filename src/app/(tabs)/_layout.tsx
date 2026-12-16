@@ -1,8 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Notifications from 'expo-notifications';
 import { router, Tabs } from 'expo-router';
+import { useCallback, useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { isoDay } from '@/lib/dates';
 import { t } from '@/lib/i18n';
+import { syncReminders, useNotifEnabled } from '@/lib/notify';
+import { supabase, type CalendarEvent } from '@/lib/supabase';
+import { useLive } from '@/lib/useLive';
 import { c, f, s, type IconName } from '@/lib/ui';
 
 const TABS: { name: string; title: 'tab.budget' | 'tab.expenses' | 'tab.chores' | 'tab.calendar' | 'tab.appointments'; icon: IconName; add?: '/add-expense' | '/appointment' }[] = [
@@ -25,6 +31,22 @@ function HeaderButton({ icon, label, onPress }: { icon: IconName; label: string;
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const notif = useNotifEnabled();
+  const query = useCallback(() => supabase.from('events').select('*').not('kind', 'is', null)
+    .gte('day', isoDay(new Date())).order('day'), []);
+  const { rows: appointments, loaded } = useLive<CalendarEvent>('events', query);
+
+  // Keep local reminders in step with the shared appointments (and the on/off setting).
+  useEffect(() => { if (loaded) syncReminders(appointments); }, [appointments, loaded, notif]);
+
+  // A tapped notification may carry a route (the weekly summary).
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      const url = r.notification.request.content.data?.url;
+      if (url === '/summary') router.push('/summary');
+    });
+    return () => sub.remove();
+  }, []);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Tabs screenOptions={{

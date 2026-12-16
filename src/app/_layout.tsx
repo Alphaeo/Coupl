@@ -12,8 +12,9 @@ import { Rings } from '@/components/Logo';
 import { CoupleContext, type Couple } from '@/lib/couple';
 import { t, useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { c, f, s } from '@/lib/ui';
+import { c, f, s, useScheme } from '@/lib/ui';
 import Login from '@/screens/Login';
+import NewPassword from '@/screens/NewPassword';
 import SetupCouple from '@/screens/SetupCouple';
 
 SplashScreen.preventAutoHideAsync();
@@ -38,6 +39,8 @@ function Loading() {
 
 export default function RootLayout() {
   const lang = useLang();
+  const scheme = useScheme();
+  const [recovery, setRecovery] = useState(false);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [couple, setCouple] = useState<Couple | null | undefined>(undefined);
   const [fontsLoaded] = useFonts({
@@ -48,7 +51,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
       setSession(session);
       setCouple(undefined); // another account may sign in: never show the previous couple
     });
@@ -78,6 +82,8 @@ export default function RootLayout() {
     body = <Loading />;
   } else if (!session) {
     body = <Login />;
+  } else if (recovery) {
+    body = <NewPassword onDone={() => setRecovery(false)} />;
   } else if (!couple) {
     body = <SetupCouple onDone={loadCouple} />;
   } else {
@@ -94,6 +100,8 @@ export default function RootLayout() {
           <Stack.Screen name="add-expense" options={{ presentation: 'modal', title: t('newExpense') }} />
           <Stack.Screen name="appointment" options={{ presentation: 'modal', title: t('newAppt') }} />
           <Stack.Screen name="chat" options={{ presentation: 'modal', title: t('advisor') }} />
+          <Stack.Screen name="recurring" options={{ presentation: 'modal', title: t('recurring') }} />
+          <Stack.Screen name="summary" options={{ presentation: 'modal', title: t('weekSummary') }} />
           <Stack.Screen name="menu" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false,
             contentStyle: { backgroundColor: 'transparent' } }} />
         </Stack>
@@ -101,6 +109,6 @@ export default function RootLayout() {
     );
   }
 
-  // key: a language change remounts the whole tree so every t() call re-runs.
-  return <Fragment key={lang}>{body}<StatusBar style="dark" /></Fragment>;
+  // key: a language or theme change remounts the whole tree so every t() call and color re-reads.
+  return <Fragment key={`${lang}-${scheme}`}>{body}<StatusBar style={scheme === 'dark' ? 'light' : 'dark'} /></Fragment>;
 }
