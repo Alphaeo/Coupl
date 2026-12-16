@@ -2,17 +2,35 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Chip from '@/components/Chip';
 import IconBubble from '@/components/IconBubble';
+import PersonTag from '@/components/PersonTag';
 import MonthGrid from '@/components/MonthGrid';
 import { kindOf } from '@/lib/appointments';
-import { nameOf, useCouple } from '@/lib/couple';
+import { useCouple } from '@/lib/couple';
 import { isoDay, TIME_RE } from '@/lib/dates';
+import { done as doneFeedback, tick } from '@/lib/feedback';
 import { locale, t } from '@/lib/i18n';
 import { supabase, type CalendarEvent } from '@/lib/supabase';
-import { c, s } from '@/lib/ui';
+import { itemMenu } from '@/lib/undo';
+import { c, f, s } from '@/lib/ui';
+import Appointments from '@/screens/Appointments';
 import { useLive } from '@/lib/useLive';
 
+// Two-way switch at the top of the Agenda tab.
+function Segment({ value, onChange }: { value: 'cal' | 'appts'; onChange: (v: 'cal' | 'appts') => void }) {
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: c.surface, borderRadius: 10, borderWidth: 1, borderColor: c.line, padding: 3 }}>
+      {([['cal', t('seg.calendar')], ['appts', t('seg.appts')]] as const).map(([v, label]) => (
+        <Pressable key={v} onPress={() => { tick(); onChange(v); }} accessibilityRole="tab" accessibilityState={{ selected: value === v }}
+          style={{ flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center', backgroundColor: value === v ? c.accent : 'transparent' }}>
+          <Text style={{ fontFamily: f.bodyBold, fontSize: 14, color: value === v ? c.onAccent : c.muted }}>{label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
 
 export default function Calendar() {
+  const [mode, setMode] = useState<'cal' | 'appts'>('cal');
   const couple = useCouple();
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [selected, setSelected] = useState(() => isoDay(new Date()));
@@ -36,10 +54,15 @@ export default function Calendar() {
     });
     if (error) return setError(error.message);
     setTitle(''); setAt(''); setError(null);
+    doneFeedback();
   }
+
+  const segment = <Segment value={mode} onChange={setMode} />;
+  if (mode === 'appts') return <Appointments header={segment} />;
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      {segment}
       <View style={s.card}>
         <MonthGrid month={month} onMonth={setMonth} selected={selected} onSelect={setSelected} marked={rows.map((e) => e.day)} />
       </View>
@@ -53,14 +76,15 @@ export default function Calendar() {
           const k = kindOf(e.kind);
           return (
             <Pressable key={e.id} style={[s.row, i === dayEvents.length - 1 && { borderBottomWidth: 0 }]}
-              onLongPress={() => supabase.from('events').delete().eq('id', e.id).then()}>
+              onLongPress={() => itemMenu('events', e, e.title)}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                 <IconBubble name={k?.icon ?? 'time-outline'} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.strong} numberOfLines={1}>{e.title}</Text>
-                  <Text style={s.muted}>
-                    {[e.at?.slice(0, 5), k?.label, e.who ? nameOf(couple, e.who) : t('both')].filter(Boolean).join(' · ')}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {(e.at || k) && <Text style={s.muted}>{[e.at?.slice(0, 5), k?.label].filter(Boolean).join(' · ')} ·</Text>}
+                    <PersonTag couple={couple} userId={e.who} none={t('both')} />
+                  </View>
                 </View>
               </View>
             </Pressable>

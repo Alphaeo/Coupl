@@ -1,61 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import ChoreRow, { CATEGORIES, isDone } from '@/components/ChoreRow';
 import Chip from '@/components/Chip';
+import EmptyState from '@/components/EmptyState';
 import IconBubble from '@/components/IconBubble';
+import Progress from '@/components/Progress';
 import Skeleton from '@/components/Skeleton';
-import { nameOf, useCouple, type Couple } from '@/lib/couple';
-import { weekStart } from '@/lib/dates';
+import { useCouple } from '@/lib/couple';
+import { done as doneFeedback, tick } from '@/lib/feedback';
 import { t as tr, tk } from '@/lib/i18n';
 import { supabase, type Chore, type Grocery } from '@/lib/supabase';
-import { c, f, s, type IconName } from '@/lib/ui';
+import { removeWithUndo } from '@/lib/undo';
+import { c, f, s } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
-
-// Each chore category gets its own muted hue so tiles are scannable at a glance.
-// Keys are stored in chores.category (French codes); labels come from i18n.
-const CATEGORIES: Record<string, { icon: IconName; color: string }> = {
-  Cuisine: { icon: 'restaurant-outline', color: '#C9822B' },
-  Ménage: { icon: 'sparkles-outline', color: '#2F7FBF' },
-  Linge: { icon: 'shirt-outline', color: '#7B61C4' },
-  Courses: { icon: 'basket-outline', color: '#2F855A' },
-  Admin: { icon: 'document-text-outline', color: '#5F6C83' },
-  Maison: { icon: 'hammer-outline', color: '#B55A3C' },
-};
-const cat = (name: string) => CATEGORIES[name] ?? CATEGORIES.Maison;
-
-// Weekly chores reset every Monday; one-off chores stay done once done.
-const isDone = (t: Chore) => !!t.done_at && (!t.weekly || new Date(t.done_at) >= weekStart());
-
-function ChoreRow({ t, couple, onAccent, last }: { t: Chore; couple: Couple; onAccent?: boolean; last?: boolean }) {
-  const done = isDone(t);
-  const ink = onAccent ? c.onAccent : c.text;
-  const toggle = () =>
-    supabase.from('chores').update({ done_at: done ? null : new Date().toISOString() }).eq('id', t.id).then();
-  // Tap on the name cycles who's assigned: nobody -> me -> partner -> nobody.
-  const cycle = () => {
-    const order = [null, couple.me.user_id, couple.partner?.user_id ?? null];
-    supabase.from('chores').update({ assigned_to: order[(order.indexOf(t.assigned_to) + 1) % order.length] }).eq('id', t.id).then();
-  };
-  return (
-    <View style={[s.row, { borderColor: onAccent ? 'rgba(255,255,255,0.2)' : c.line }, last && { borderBottomWidth: 0 }]}>
-      <Pressable style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={toggle}
-        onLongPress={() => supabase.from('chores').delete().eq('id', t.id).then()}
-        accessibilityRole="checkbox" accessibilityState={{ checked: done }}>
-        <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={24}
-          color={onAccent ? c.onAccent : done ? c.success : cat(t.category).color} />
-        <Text style={[s.text, { color: ink, flex: 1 }, done && { opacity: 0.55, textDecorationLine: 'line-through' }]}>
-          {t.title}
-        </Text>
-      </Pressable>
-      <Pressable onPress={cycle} hitSlop={6} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6,
-        backgroundColor: onAccent ? 'rgba(255,255,255,0.18)' : c.accentSoft }}>
-        <Text style={{ fontFamily: f.bodyBold, fontSize: 13, color: onAccent ? c.onAccent : c.accent }}>
-          {t.assigned_to ? nameOf(couple, t.assigned_to) : tr('who')}
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
 
 // Shared shopping list: type several items at once, one per line.
 function GroceryList({ items, coupleId }: { items: Grocery[]; coupleId: string }) {
@@ -64,17 +22,17 @@ function GroceryList({ items, coupleId }: { items: Grocery[]; coupleId: string }
     const rows = text.split('\n').map((x) => x.trim()).filter(Boolean).map((item) => ({ couple_id: coupleId, item }));
     if (!rows.length) return;
     const { error } = await supabase.from('groceries').insert(rows);
-    if (!error) setText('');
+    if (!error) { setText(''); doneFeedback(); }
   }
   const sorted = [...items].sort((a, b) => Number(a.done) - Number(b.done));
   return (
     <View style={[s.card, { gap: 0 }]}>
       <Text style={[s.label, { marginBottom: 4 }]}>{tr('groceries')}</Text>
-      {items.length === 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>{tr('groceriesEmpty')}</Text>}
+      {items.length === 0 && <EmptyState icon="basket-outline" text={tr('groceriesEmpty')} />}
       {sorted.map((g, i) => (
         <Pressable key={g.id} style={[s.row, i === sorted.length - 1 && { borderBottomWidth: 0 }]}
-          onPress={() => supabase.from('groceries').update({ done: !g.done }).eq('id', g.id).then()}
-          onLongPress={() => supabase.from('groceries').delete().eq('id', g.id).then()}
+          onPress={() => { tick(); supabase.from('groceries').update({ done: !g.done }).eq('id', g.id).then(); }}
+          onLongPress={() => removeWithUndo('groceries', g, g.item)}
           accessibilityRole="checkbox" accessibilityState={{ checked: g.done }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Ionicons name={g.done ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={g.done ? c.success : CATEGORIES.Courses.color} />
@@ -102,12 +60,16 @@ export default function Chores() {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Ménage');
   const [weekly, setWeekly] = useState(false);
+  const [rotate, setRotate] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
 
   async function add() {
     if (!title.trim()) return;
-    await supabase.from('chores').insert({ couple_id: couple.coupleId, title: title.trim(), category, weekly });
-    setTitle('');
+    const { error } = await supabase.from('chores').insert({
+      couple_id: couple.coupleId, title: title.trim(), category, weekly, rotate: weekly && rotate,
+      assigned_to: weekly && rotate ? couple.me.user_id : null,
+    });
+    if (!error) { setTitle(''); doneFeedback(); }
   }
 
   const weeklies = rows.filter((t) => t.weekly);
@@ -124,14 +86,12 @@ export default function Chores() {
             {weekDone}/{weeklies.length}
           </Text>
         </View>
-        <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' }}>
-          <View style={{ height: 6, backgroundColor: c.onAccent, width: `${weeklies.length ? (weekDone / weeklies.length) * 100 : 0}%` }} />
-        </View>
+        <Progress ratio={weeklies.length ? weekDone / weeklies.length : 0} color={c.onAccent} track="rgba(255,255,255,0.25)" />
         {weeklies.length === 0
           ? <Text style={{ fontFamily: f.body, color: c.onAccent, opacity: 0.9 }}>
               {tr('weeklyEmpty')}
             </Text>
-          : weeklies.map((t, i) => <ChoreRow key={t.id} t={t} couple={couple} onAccent last={i === weeklies.length - 1} />)}
+          : weeklies.map((ch, i) => <ChoreRow key={ch.id} ch={ch} couple={couple} onAccent last={i === weeklies.length - 1} />)}
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -164,7 +124,7 @@ export default function Chores() {
         <Text style={[s.label, { marginBottom: 4 }]}>{filter ? tk(`cat.${filter}`) : tr('allChores')}</Text>
         {!loaded && <Skeleton />}
         {loaded && others.length === 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>{tr('choresEmpty')}</Text>}
-        {others.map((t, i) => <ChoreRow key={t.id} t={t} couple={couple} last={i === others.length - 1} />)}
+        {others.map((ch, i) => <ChoreRow key={ch.id} ch={ch} couple={couple} last={i === others.length - 1} />)}
       </View>
 
       <View style={s.card}>
@@ -180,6 +140,15 @@ export default function Chores() {
           <Text style={s.text}>{tr('weekly')}</Text>
           <Switch value={weekly} onValueChange={setWeekly} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.surface} />
         </View>
+        {weekly && couple.partner && (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.text}>{tr('rotate')}</Text>
+              <Text style={s.muted}>{tr('rotateDesc')}</Text>
+            </View>
+            <Switch value={rotate} onValueChange={setRotate} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.surface} />
+          </View>
+        )}
         <Pressable style={s.button} onPress={add}><Text style={s.buttonText}>{tr('addChore')}</Text></Pressable>
       </View>
       <Text style={[s.muted, { textAlign: 'center' }]}>{tr('tapHint')}</Text>

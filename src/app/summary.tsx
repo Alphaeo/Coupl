@@ -2,8 +2,8 @@ import { useCallback } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import IconBubble from '@/components/IconBubble';
 import { kindOf } from '@/lib/appointments';
-import { nameOf, useCouple } from '@/lib/couple';
-import { isoDay, monthStart, weekStart } from '@/lib/dates';
+import { assigneeOf, nameOf, useCouple } from '@/lib/couple';
+import { isoDay, monthStart, weekIndex, weekStart } from '@/lib/dates';
 import { locale, t } from '@/lib/i18n';
 import { euros } from '@/lib/money';
 import { supabase, type CalendarEvent, type Category, type Chore, type Expense } from '@/lib/supabase';
@@ -29,7 +29,7 @@ export default function Summary() {
   const people = [couple.me, couple.partner].filter((m) => !!m);
   const week = monthExpenses.filter((e) => e.spent_on >= isoDay(monday));
   const weekTotal = week.reduce((sum, e) => sum + e.amount_cents, 0);
-  // ponytail: "done by" = assignee; chores don't record who ticked them.
+  // ponytail: "done by" = this week's assignee; chores don't record who ticked them.
   const doneThisWeek = chores.filter((ch) => ch.done_at && new Date(ch.done_at) >= monday);
   const weeklies = chores.filter((ch) => ch.weekly);
   const left = cats.reduce((sum, k) => sum + k.limit_cents, 0) - monthExpenses.reduce((sum, e) => sum + e.amount_cents, 0);
@@ -60,7 +60,7 @@ export default function Summary() {
         {people.map((p) => (
           <View key={p.user_id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={s.text}>{p.name}</Text>
-            <Text style={s.num}>{doneThisWeek.filter((ch) => ch.assigned_to === p.user_id).length}</Text>
+            <Text style={s.num}>{doneThisWeek.filter((ch) => assigneeOf(couple, ch, weekIndex()) === p.user_id).length}</Text>
           </View>
         ))}
       </View>

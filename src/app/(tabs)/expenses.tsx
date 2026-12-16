@@ -1,24 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import Chip from '@/components/Chip';
+import EmptyState from '@/components/EmptyState';
 import IconBubble from '@/components/IconBubble';
+import PersonTag from '@/components/PersonTag';
+import Progress from '@/components/Progress';
 import Skeleton from '@/components/Skeleton';
 import { nameOf, useCouple } from '@/lib/couple';
+import { done as doneFeedback } from '@/lib/feedback';
 import { isoDay } from '@/lib/dates';
 import { locale, t } from '@/lib/i18n';
 import { balance, euros, myShare } from '@/lib/money';
+import { usePending } from '@/lib/outbox';
 import { supabase, type Category, type CoupleSettings, type Expense, type Member } from '@/lib/supabase';
 import { c, f, s, type IconName } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
 
-function Bar({ ratio, over }: { ratio: number; over: boolean }) {
-  return (
-    <View style={{ height: 6, borderRadius: 3, backgroundColor: c.accentSoft, overflow: 'hidden' }}>
-      <View style={{ height: 6, width: `${Math.min(ratio, 1) * 100}%`, backgroundColor: over ? c.danger : c.accent }} />
-    </View>
-  );
-}
+const Bar = ({ ratio, over }: { ratio: number; over: boolean }) => <Progress ratio={ratio} color={over ? c.danger : c.accent} />;
 
 const shortDate = (iso: string) =>
   new Date(iso + 'T00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
@@ -94,10 +94,37 @@ export default function Expenses() {
   const catOf = (id: string | null) => cats.find((k) => k.id === id);
   const openExpense = (id?: string) => router.push(id ? { pathname: '/add-expense', params: { id } } : '/add-expense');
 
+  // Search covers every month (server side); the person and category filters apply to what is shown.
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<Expense[] | null>(null);
+  const [who, setWho] = useState<string | null>(null);
+  const [catFilter, setCatFilter] = useState<string | null>(null);
+  const pending = usePending();
+  useEffect(() => {
+    const term = q.trim();
+    const timer = setTimeout(() => {
+      if (!term) return setFound(null);
+      supabase.from('expenses').select('*').ilike('note', `%${term}%`).order('spent_on', { ascending: false }).limit(100)
+        .then(({ data }) => setFound(data ?? []));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [q]);
+  const shown = (found ?? rows).filter((e) => (!who || e.paid_by === who) && (!catFilter || e.category_id === catFilter));
+  const filtered = found !== null || who !== null || catFilter !== null;
+
+  // CSV (";" so spreadsheet apps in French locales split the columns) shared as text: no file, no extra package.
+  const exportCsv = () => {
+    const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = shown.map((e) => [e.spent_on, (e.amount_cents / 100).toFixed(2).replace('.', ','),
+      cell(catOf(e.category_id)?.name ?? ''), cell(nameOf(couple, e.paid_by)), cell(e.note ?? '')].join(';'));
+    Share.share({ title: `Coupl ${monthName}`, message: [t('csvHeader'), ...lines].join('\n') });
+  };
+
   const settle = () => Alert.alert(t('settleUp'), t('settleConfirm'), [
     { text: t('cancel'), style: 'cancel' },
     { text: t('confirm'), onPress: () => {
       // ponytail: client clock; an expense created in the same seconds could land on the wrong side.
+      doneFeedback();
       supabase.from('couples').update({ settled_at: new Date().toISOString() }).eq('id', couple.coupleId).then();
     } },
   ]);
@@ -157,7 +184,8 @@ export default function Expenses() {
             const spent = spentBy(k.id);
             const over = k.limit_cents > 0 && spent > k.limit_cents;
             return (
-              <View key={k.id} style={{ gap: 6 }}>
+              <Pressable key={k.id} style={{ gap: 6, opacity: catFilter && catFilter !== k.id ? 0.45 : 1 }}
+                onPress={() => setCatFilter(catFilter === k.id ? null : k.id)} accessibilityState={{ selected: catFilter === k.id }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Ionicons name={k.icon as IconName} size={18} color={c.accent} />
@@ -168,32 +196,48 @@ export default function Expenses() {
                   </Text>
                 </View>
                 {k.limit_cents > 0 && <Bar ratio={spent / k.limit_cents} over={over} />}
-              </View>
+              </Pressable>
             );
           })}
         </View>
       )}
 
+      <TextInput style={s.input} placeholder={t('searchPh')} placeholderTextColor={c.muted} value={q} onChangeText={setQ}
+        returnKeyType="search" clearButtonMode="while-editing" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {[couple.me, couple.partner].filter((m) => !!m).map((m) => (
+          <Chip key={m.user_id} icon="person-outline" label={m.name} on={who === m.user_id} onPress={() => setWho(who === m.user_id ? null : m.user_id)} />
+        ))}
+        {catFilter && <Chip icon="close" label={catOf(catFilter)?.name ?? ''} on onPress={() => setCatFilter(null)} />}
+      </View>
+      {pending > 0 && <Text style={[s.muted, { color: c.warning }]}>{t('pendingSync', { n: pending })}</Text>}
+
       <View style={[s.card, { gap: 0 }]}>
-        <Text style={[s.label, { marginBottom: 4 }]}>{offset === 0 ? t('latest') : t('expensesOf', { m: monthName })}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+          <Text style={s.label}>{found ? t('searchResults', { n: shown.length }) : offset === 0 ? t('latest') : t('expensesOf', { m: monthName })}</Text>
+          {shown.length > 0 && <Text style={[s.link, { padding: 0, fontSize: 14 }]} onPress={exportCsv}>{t('exportCsv')}</Text>}
+        </View>
+        {filtered && shown.length === 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>{t('noMatch')}</Text>}
         {!loaded && <Skeleton />}
-        {loaded && rows.length === 0 && offset > 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>{t('noExpensesMonth')}</Text>}
-        {loaded && rows.length === 0 && offset === 0 && (
-          <View style={{ paddingVertical: 12, gap: 12 }}>
-            <Text style={s.muted}>{t('noExpenses')}</Text>
-            <Pressable style={s.button} onPress={() => openExpense()}><Text style={s.buttonText}>{t('addExpense')}</Text></Pressable>
-          </View>
+        {!filtered && loaded && rows.length === 0 && offset > 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>{t('noExpensesMonth')}</Text>}
+        {!filtered && loaded && rows.length === 0 && offset === 0 && (
+          <EmptyState icon="receipt-outline" text={t('noExpenses')}>
+            <Pressable style={[s.button, { alignSelf: 'stretch' }]} onPress={() => openExpense()}><Text style={s.buttonText}>{t('addExpense')}</Text></Pressable>
+          </EmptyState>
         )}
-        {rows.map((e, i) => {
+        {shown.map((e, i) => {
           const k = catOf(e.category_id);
           return (
             <Pressable key={e.id} onPress={() => openExpense(e.id)}
-              style={({ pressed }) => [s.row, i === rows.length - 1 && { borderBottomWidth: 0 }, { opacity: pressed ? 0.6 : 1 }]}>
+              style={({ pressed }) => [s.row, i === shown.length - 1 && { borderBottomWidth: 0 }, { opacity: pressed ? 0.6 : 1 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                 <IconBubble name={(k?.icon ?? 'pricetag-outline') as IconName} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.strong} numberOfLines={1}>{e.note || k?.name || t('noCategory')}</Text>
-                  <Text style={s.muted}>{nameOf(couple, e.paid_by)} · {shortDate(e.spent_on)}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <PersonTag couple={couple} userId={e.paid_by} />
+                    <Text style={s.muted}>· {shortDate(e.spent_on)}</Text>
+                  </View>
                 </View>
               </View>
               <Text style={s.num}>{euros(e.amount_cents)}</Text>

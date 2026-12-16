@@ -2,17 +2,20 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Animated, Pressable, ScrollView, Share, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Animated, Linking, Pressable, ScrollView, Share, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Chip from '@/components/Chip';
 import Logo from '@/components/Logo';
-import { useCouple } from '@/lib/couple';
+import { colorOf, PERSON_COLORS, useCouple } from '@/lib/couple';
+import { tick } from '@/lib/feedback';
 import { getLang, LANGS, setLang, t } from '@/lib/i18n';
 import type { Split } from '@/lib/money';
 import { setNotifEnabled, useNotifEnabled } from '@/lib/notify';
 import { supabase, type CoupleSettings } from '@/lib/supabase';
 import { c, f, getThemePref, s, setThemePref, type IconName, type ThemePref } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
+
+const PRIVACY_URL = 'https://github.com/Alphaeo/Coupl/blob/master/PRIVACY.md';
 
 function Item({ icon, label, sub, onPress, danger, badge }:
   { icon: IconName; label: string; sub?: string; onPress?: () => void; danger?: boolean; badge?: string }) {
@@ -66,6 +69,17 @@ export default function Menu() {
     if (!error) { setSaved(true); couple.reload?.(); }
   }
 
+  // Required by Google Play. The Edge Function deletes the account (and the couple if the partner already left).
+  const deleteAccount = () => Alert.alert(t('deleteAccount'), t('deleteAccountBody'), [
+    { text: t('cancel'), style: 'cancel' },
+    { text: t('deleteForever'), style: 'destructive', onPress: async () => {
+      const { error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+      if (error) return Alert.alert(t('deleteFailed'), error.message);
+      router.back();
+      supabase.auth.signOut();
+    } },
+  ]);
+
   const invite = () => Share.share({ message: t('invite', { c: couple.inviteCode }) });
 
   return (
@@ -101,6 +115,20 @@ export default function Menu() {
             <TextInput style={s.input} value={name} onChangeText={(v) => { setName(v); setSaved(false); }}
               onEndEditing={saveName} returnKeyType="done" />
             {saved && <Text style={[s.muted, { color: c.success }]}>{t('nameSaved')}</Text>}
+            <Text style={s.strong}>{t('myColor')}</Text>
+            <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+              {PERSON_COLORS.map((col) => {
+                const on = colorOf(couple, couple.me.user_id) === col;
+                return (
+                  <Pressable key={col} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={col}
+                    onPress={() => { tick(); supabase.from('members').update({ color: col }).eq('user_id', couple.me.user_id).then(() => couple.reload?.()); }}
+                    style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: col, alignItems: 'center', justifyContent: 'center',
+                      borderWidth: on ? 3 : 0, borderColor: c.surface, outlineWidth: on ? 2 : 0, outlineColor: col }}>
+                    {on && <Ionicons name="checkmark" size={18} color="#FFFFFF" />}
+                  </Pressable>
+                );
+              })}
+            </View>
             <Text style={s.strong}>{t('language')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {LANGS.map((l) => <Chip key={l.code} label={l.label} on={getLang() === l.code} onPress={() => setLang(l.code)} />)}
@@ -137,12 +165,17 @@ export default function Menu() {
           </View>
           <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
             {couple.partner && <Item icon="key-outline" label={t('coupleCode', { c: couple.inviteCode })} onPress={invite} />}
+            <Item icon="shield-outline" label={t('privacy')} onPress={() => Linking.openURL(PRIVACY_URL)} />
             <Item icon="log-out-outline" label={t('signOut')} danger onPress={() => supabase.auth.signOut()} />
+            <Item icon="trash-outline" label={t('deleteAccount')} danger onPress={deleteAccount} />
           </View>
 
           <Text style={s.label}>{t('services')}</Text>
           <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
             <Item icon="sparkles-outline" label={t('weekSummary')} onPress={() => { router.back(); router.push('/summary'); }} />
+            <Item icon="calendar-number-outline" label={t('recapMenu')} onPress={() => { router.back(); router.push('/recap'); }} />
+            <Item icon="repeat-outline" label={t('recurring')} onPress={() => { router.back(); router.push('/recurring'); }} />
+            <Item icon="folder-open-outline" label={t('documents')} sub={t('documentsDesc')} onPress={() => { router.back(); router.push('/documents'); }} />
             <Item icon="chatbubble-ellipses-outline" label={t('advisor')} sub={t('advisorDesc')}
               onPress={() => { router.back(); router.push('/chat'); }} />
             <Item icon="pricetags-outline" label={t('offers')} sub={t('offersSoon')} badge={t('soon')} />

@@ -7,16 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isoDay } from '@/lib/dates';
 import { t } from '@/lib/i18n';
 import { syncReminders, useNotifEnabled } from '@/lib/notify';
-import { supabase, type CalendarEvent } from '@/lib/supabase';
+import { supabase, type CalendarEvent, type Doc, type Recurring } from '@/lib/supabase';
 import { useLive } from '@/lib/useLive';
 import { c, f, s, type IconName } from '@/lib/ui';
 
-const TABS: { name: string; title: 'tab.budget' | 'tab.expenses' | 'tab.chores' | 'tab.calendar' | 'tab.appointments'; icon: IconName; add?: '/add-expense' | '/appointment' }[] = [
-  { name: 'index', title: 'tab.budget', icon: 'wallet-outline' },
+const TABS: { name: string; title: 'tab.home' | 'tab.budget' | 'tab.expenses' | 'tab.chores' | 'tab.calendar'; icon: IconName; add?: '/add-expense' | '/appointment' }[] = [
+  { name: 'index', title: 'tab.home', icon: 'home-outline' },
+  { name: 'budget', title: 'tab.budget', icon: 'wallet-outline' },
   { name: 'expenses', title: 'tab.expenses', icon: 'receipt-outline', add: '/add-expense' },
   { name: 'chores', title: 'tab.chores', icon: 'checkbox-outline' },
-  { name: 'calendar', title: 'tab.calendar', icon: 'calendar-outline' },
-  { name: 'appointments', title: 'tab.appointments', icon: 'medkit-outline', add: '/appointment' },
+  { name: 'calendar', title: 'tab.calendar', icon: 'calendar-outline', add: '/appointment' },
 ];
 
 function HeaderButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
@@ -35,15 +35,25 @@ export default function TabsLayout() {
   const query = useCallback(() => supabase.from('events').select('*').not('kind', 'is', null)
     .gte('day', isoDay(new Date())).order('day'), []);
   const { rows: appointments, loaded } = useLive<CalendarEvent>('events', query);
+  const docQuery = useCallback(() => supabase.from('documents').select('*').not('expires_on', 'is', null), []);
+  const contractQuery = useCallback(() => supabase.from('recurring').select('*').not('ends_on', 'is', null), []);
+  const { rows: docs } = useLive<Pick<Doc, 'title' | 'expires_on'>>('documents', docQuery);
+  const { rows: contracts } = useLive<Pick<Recurring, 'label' | 'ends_on'>>('recurring', contractQuery);
 
-  // Keep local reminders in step with the shared appointments (and the on/off setting).
-  useEffect(() => { if (loaded) syncReminders(appointments); }, [appointments, loaded, notif]);
+  // Keep local reminders in step with the shared appointments and deadlines (and the on/off setting).
+  useEffect(() => {
+    if (!loaded) return;
+    syncReminders(appointments, [
+      ...docs.map((d) => ({ title: d.title, day: d.expires_on! })),
+      ...contracts.map((r) => ({ title: r.label, day: r.ends_on! })),
+    ]);
+  }, [appointments, docs, contracts, loaded, notif]);
 
   // A tapped notification may carry a route (the weekly summary).
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       const url = r.notification.request.content.data?.url;
-      if (url === '/summary') router.push('/summary');
+      if (url === '/summary' || url === '/recap') router.push(url);
     });
     return () => sub.remove();
   }, []);

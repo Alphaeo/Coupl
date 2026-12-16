@@ -1,14 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import EmptyState from '@/components/EmptyState';
 import IconBubble from '@/components/IconBubble';
+import PersonTag from '@/components/PersonTag';
 import Skeleton from '@/components/Skeleton';
 import { kindOf } from '@/lib/appointments';
 import { nameOf, useCouple } from '@/lib/couple';
 import { isoDay } from '@/lib/dates';
 import { locale, t } from '@/lib/i18n';
 import { supabase, type CalendarEvent } from '@/lib/supabase';
+import { itemMenu } from '@/lib/undo';
 import { c, f, s } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
 
@@ -20,7 +23,8 @@ function relative(iso: string) {
   return days === 0 ? t('today') : days === 1 ? t('tomorrow') : t('inDays', { n: days });
 }
 
-export default function Appointments() {
+// Upcoming appointments; shown inside the Agenda tab (header = the segment switch).
+export default function Appointments({ header }: { header?: ReactNode }) {
   const couple = useCouple();
   const query = useCallback(() => supabase.from('events').select('*').not('kind', 'is', null)
     .gte('day', isoDay(new Date())).order('day').order('at', { nullsFirst: true }), []);
@@ -30,18 +34,16 @@ export default function Appointments() {
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
+      {header}
       {!loaded && <View style={s.card}><Skeleton rows={2} /></View>}
 
       {loaded && !next && (
-        <View style={[s.card, { alignItems: 'flex-start' }]}>
-          <IconBubble name="medkit-outline" size={48} />
-          <Text style={s.h2}>{t('noAppt')}</Text>
-          <Text style={s.muted}>
-            {t('apptEmpty')}
-          </Text>
-          <Pressable style={[s.button, { alignSelf: 'stretch' }]} onPress={() => router.push('/appointment')}>
-            <Text style={s.buttonText}>{t('addAppt')}</Text>
-          </Pressable>
+        <View style={s.card}>
+          <EmptyState icon="medkit-outline" title={t('noAppt')} text={t('apptEmpty')}>
+            <Pressable style={[s.button, { alignSelf: 'stretch' }]} onPress={() => router.push('/appointment')}>
+              <Text style={s.buttonText}>{t('addAppt')}</Text>
+            </Pressable>
+          </EmptyState>
         </View>
       )}
 
@@ -78,12 +80,15 @@ export default function Appointments() {
           <Text style={[s.label, { marginBottom: 4 }]}>{t('then')}</Text>
           {later.map((e, i) => (
             <Pressable key={e.id} style={[s.row, i === later.length - 1 && { borderBottomWidth: 0 }]}
-              onLongPress={() => supabase.from('events').delete().eq('id', e.id).then()}>
+              onLongPress={() => itemMenu('events', e, e.title)}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                 <IconBubble name={kindOf(e.kind)!.icon} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.strong} numberOfLines={1}>{e.title}</Text>
-                  <Text style={s.muted} numberOfLines={1}>{forWho(e)}{e.place ? ` · ${e.place}` : ''}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <PersonTag couple={couple} userId={e.who} none={t('both')} />
+                    {e.place && <Text style={s.muted} numberOfLines={1}>· {e.place}</Text>}
+                  </View>
                 </View>
               </View>
               <View style={{ alignItems: 'flex-end' }}>

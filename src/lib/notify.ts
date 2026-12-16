@@ -36,7 +36,10 @@ export async function setNotifEnabled(on: boolean): Promise<boolean> {
 const at = (date: Date) => ({ type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: 'default' }) as const;
 
 // Rebuilds every reminder from scratch: the simplest way to follow edits and deletions made on either phone.
-export async function syncReminders(appointments: CalendarEvent[]) {
+// Deadlines: document expiries and end of contract commitments, reminded 30 and 7 days ahead at 9:00.
+export type Deadline = { title: string; day: string };
+
+export async function syncReminders(appointments: CalendarEvent[], deadlines: Deadline[] = []) {
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!enabled) return;
   const now = new Date();
@@ -54,6 +57,20 @@ export async function syncReminders(appointments: CalendarEvent[]) {
       await Notifications.scheduleNotificationAsync({ content: { title: t('remindSoon', { title: e.title }), body }, trigger: at(hourBefore) });
     }
   }
+  for (const d of deadlines.slice(0, 40)) {
+    for (const days of [30, 7]) {
+      const when = new Date(`${d.day}T09:00:00`);
+      when.setDate(when.getDate() - days);
+      if (when > now) {
+        await Notifications.scheduleNotificationAsync({ content: { title: t('remindDeadline', { title: d.title, n: days }), body: d.day.split('-').reverse().join('/') }, trigger: at(when) });
+      }
+    }
+  }
+  // Monthly recap, 1st of the month at 10:00.
+  await Notifications.scheduleNotificationAsync({
+    content: { title: t('recapReadyTitle'), body: t('recapReadyBody'), data: { url: '/recap' } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.MONTHLY, day: 1, hour: 10, minute: 0, channelId: 'default' },
+  });
   // Weekly summary, Sunday 19:00 (weekday 1 = Sunday). Tapping it opens /summary.
   await Notifications.scheduleNotificationAsync({
     content: { title: t('weekReadyTitle'), body: t('weekReadyBody'), data: { url: '/summary' } },

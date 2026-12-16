@@ -1,142 +1,156 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import Chip from '@/components/Chip';
+import { router, type Href } from 'expo-router';
+import { useCallback, type ReactNode } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import ChoreRow, { isDone } from '@/components/ChoreRow';
 import IconBubble from '@/components/IconBubble';
-import Skeleton from '@/components/Skeleton';
-import { useCouple } from '@/lib/couple';
-import { tk, t } from '@/lib/i18n';
-import { euros, parseCents } from '@/lib/money';
-import { supabase, type Category, type Member, type Recurring } from '@/lib/supabase';
+import PersonTag from '@/components/PersonTag';
+import Progress from '@/components/Progress';
+import { kindOf } from '@/lib/appointments';
+import { assigneeOf, useCouple } from '@/lib/couple';
+import { isoDay, monthStart, weekIndex } from '@/lib/dates';
+import { locale, t } from '@/lib/i18n';
+import { euros } from '@/lib/money';
+import { supabase, type CalendarEvent, type Category, type Chore, type Expense, type Goal, type GoalDeposit } from '@/lib/supabase';
 import { c, f, s, type IconName } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
 
-// Suggested names are created in the current language; once created they are the couple's own text.
-const SUGGESTIONS: [IconName, string][] = [
-  ['home-outline', 'home'], ['cart-outline', 'groceries'], ['car-outline', 'transport'],
-  ['flash-outline', 'energy'], ['phone-portrait-outline', 'subs'], ['wine-outline', 'outings'],
-  ['medkit-outline', 'health'], ['airplane-outline', 'holidays'], ['gift-outline', 'gifts'],
-  ['trending-up-outline', 'savings'],
-];
-
-// Amount field that saves when editing ends.
-function AmountInput({ cents, onSave, editable = true }:
-  { cents: number; onSave: (cents: number) => void; editable?: boolean }) {
-  const [text, setText] = useState(cents ? (cents / 100).toString().replace('.', ',') : '');
+function Section({ title, href, children }: { title: string; href?: Href; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingHorizontal: 10,
-      backgroundColor: editable ? c.bg : 'transparent' }}>
-      <TextInput
-        style={[s.num, { minWidth: 70, textAlign: 'right', paddingVertical: 8, color: editable ? c.text : c.muted }]}
-        keyboardType="decimal-pad" placeholder="0" placeholderTextColor={c.muted} editable={editable}
-        value={text} onChangeText={setText}
-        onEndEditing={() => onSave(text.trim() ? parseCents(text) ?? cents : 0)} />
-      <Text style={s.muted}>€</Text>
+    <View style={[s.card, { gap: 0 }]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+        <Text style={s.label}>{title}</Text>
+        {href && <Text style={[s.link, { padding: 0, fontSize: 14 }]} onPress={() => router.push(href)}>{t('seeAll')}</Text>}
+      </View>
+      {children}
     </View>
   );
 }
 
-export default function Budget() {
+function Action({ icon, label, onPress, primary }: { icon: IconName; label: string; onPress: () => void; primary?: boolean }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [s.button, { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 8,
+      backgroundColor: primary ? c.accent : c.accentSoft, opacity: pressed ? 0.75 : 1 }]}>
+      <Ionicons name={icon} size={18} color={primary ? c.onAccent : c.accent} />
+      <Text style={[s.buttonText, { color: primary ? c.onAccent : c.accent, fontSize: 15 }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// Home: what matters today, at a glance; every block links to its tab.
+export default function Home() {
   const couple = useCouple();
-  const membersQuery = useCallback(() => supabase.from('members').select('user_id, name, salary_cents'), []);
-  const catQuery = useCallback(() => supabase.from('budget_categories').select('*').order('created_at'), []);
-  const { rows: members } = useLive<Member>('members', membersQuery);
-  const { rows: cats, loaded } = useLive<Category>('budget_categories', catQuery);
-  const recQuery = useCallback(() => supabase.from('recurring').select('*'), []);
-  const { rows: recurring } = useLive<Recurring>('recurring', recQuery);
-  const weekend = [0, 6].includes(new Date().getDay());
-  const [name, setName] = useState('');
+  const today = isoDay(new Date());
+  const choreQuery = useCallback(() => supabase.from('chores').select('*').order('created_at'), []);
+  const expQuery = useCallback(() => supabase.from('expenses').select('*').gte('spent_on', monthStart())
+    .order('spent_on', { ascending: false }).order('created_at', { ascending: false }), []);
+  const catQuery = useCallback(() => supabase.from('budget_categories').select('*'), []);
+  const apptQuery = useCallback(() => supabase.from('events').select('*').not('kind', 'is', null)
+    .gte('day', today).order('day').order('at', { nullsFirst: true }).limit(1), [today]);
+  const goalQuery = useCallback(() => supabase.from('goals').select('*').order('created_at').limit(1), []);
+  const depQuery = useCallback(() => supabase.from('goal_deposits').select('*'), []);
+  const { rows: chores } = useLive<Chore>('chores', choreQuery);
+  const { rows: expenses } = useLive<Expense>('expenses', expQuery);
+  const { rows: cats } = useLive<Category>('budget_categories', catQuery);
+  const { rows: [next] } = useLive<CalendarEvent>('events', apptQuery);
+  const { rows: [goal] } = useLive<Goal>('goals', goalQuery);
+  const { rows: deposits } = useLive<GoalDeposit>('goal_deposits', depQuery);
 
-  const income = members.reduce((t, m) => t + m.salary_cents, 0);
-  const planned = cats.reduce((t, k) => t + k.limit_cents, 0);
-  const left = income - planned;
-  const suggestions = SUGGESTIONS.map(([icon, k]) => [icon, tk(`sug.${k}`)] as const)
-    .filter(([, n]) => !cats.some((k) => k.name === n));
-
-  const addCategory = (icon: IconName, n: string) => {
-    if (!n.trim()) return;
-    supabase.from('budget_categories').insert({ couple_id: couple.coupleId, name: n.trim(), icon }).then();
-  };
+  const week = weekIndex();
+  // My chores (or nobody's) that are still open, weekly first.
+  const todo = chores.filter((ch) => !isDone(ch) && [couple.me.user_id, null].includes(assigneeOf(couple, ch, week)))
+    .sort((a, b) => Number(b.weekly) - Number(a.weekly)).slice(0, 5);
+  const spent = expenses.reduce((sum, e) => sum + e.amount_cents, 0);
+  const planned = cats.reduce((sum, k) => sum + k.limit_cents, 0);
+  const left = planned - spent;
+  const now = new Date();
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  const saved = goal ? deposits.filter((d) => d.goal_id === goal.id).reduce((sum, d) => sum + d.amount_cents, 0) : 0;
+  const days = next ? Math.round((new Date(next.day + 'T00:00').getTime() - new Date(today + 'T00:00').getTime()) / 86400000) : 0;
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-      <View style={[s.card, { backgroundColor: c.accent, borderColor: c.accent }]}>
-        <Text style={[s.label, { color: c.onAccent, opacity: 0.8 }]}>{t('leftToPlan')}</Text>
-        <Text style={[s.hero, { color: c.onAccent }]}>{euros(left)}</Text>
-        <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' }}>
-          <View style={{ height: 8, width: `${income ? Math.min(planned / income, 1) * 100 : 0}%`,
-            backgroundColor: left < 0 ? c.warning : c.onAccent }} />
-        </View>
-        <Text style={{ fontFamily: f.body, color: c.onAccent, opacity: 0.9 }}>
-          {left < 0 ? t('overIncome', { x: euros(-left) }) : t('plannedOf', { a: euros(planned), b: euros(income) })}
+    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+      <View style={{ gap: 2 }}>
+        <Text style={s.h1}>{t('hello', { name: couple.me.name })}</Text>
+        <Text style={[s.muted, { textTransform: 'capitalize' }]}>
+          {now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}
         </Text>
       </View>
 
-      {weekend && (
-        <Pressable onPress={() => router.push('/summary')} style={({ pressed }) => [s.card, { flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Action icon="add" label={t('add')} primary onPress={() => router.push('/add-expense')} />
+        <Action icon="scan-outline" label={t('scanReceipt')} onPress={() => router.push({ pathname: '/add-expense', params: { scan: '1' } })} />
+      </View>
+
+      {now.getDate() <= 7 && (
+        <Pressable onPress={() => router.push('/recap')} style={({ pressed }) => [s.card, { flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
           <IconBubble name="sparkles-outline" />
           <View style={{ flex: 1 }}>
-            <Text style={s.strong}>{t('weekSummary')}</Text>
-            <Text style={s.muted}>{t('summaryTeaser')}</Text>
+            <Text style={s.strong}>{t('recapReady', { m: new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString(locale(), { month: 'long' }) })}</Text>
+            <Text style={s.muted}>{t('recapReadyBody')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={c.muted} />
         </Pressable>
       )}
 
-      <View style={s.card}>
-        <Text style={s.label}>{t('income')}</Text>
-        {members.map((m) => (
-          <View key={m.user_id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={s.strong}>{m.name}{m.user_id === couple.me.user_id ? t('youSuffix') : ''}</Text>
-            <AmountInput key={m.salary_cents} cents={m.salary_cents} editable={m.user_id === couple.me.user_id}
-              onSave={(v) => supabase.from('members').update({ salary_cents: v }).eq('user_id', m.user_id).then()} />
-          </View>
-        ))}
-      </View>
-
-      <View style={[s.card, { gap: 0 }]}>
-        <Text style={[s.label, { marginBottom: 4 }]}>{t('caps')}</Text>
-        {!loaded && <Skeleton />}
-        {loaded && cats.length === 0 && (
-          <Text style={[s.muted, { paddingVertical: 8 }]}>{t('capsEmpty')}</Text>
-        )}
-        {cats.map((k, i) => (
-          <Pressable key={k.id} style={[s.row, i === cats.length - 1 && { borderBottomWidth: 0 }]}
-            onLongPress={() => supabase.from('budget_categories').delete().eq('id', k.id).then()}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-              <IconBubble name={k.icon as IconName} />
-              <Text style={s.strong} numberOfLines={1}>{k.name}</Text>
-            </View>
-            <AmountInput key={k.limit_cents} cents={k.limit_cents}
-              onSave={(v) => supabase.from('budget_categories').update({ limit_cents: v }).eq('id', k.id).then()} />
-          </Pressable>
-        ))}
-      </View>
-
-      <Pressable onPress={() => router.push('/recurring')} style={({ pressed }) => [s.card, { flexDirection: 'row', alignItems: 'center', opacity: pressed ? 0.7 : 1 }]}>
-        <IconBubble name="repeat-outline" />
-        <View style={{ flex: 1 }}>
-          <Text style={s.strong}>{t('recurring')}</Text>
-          <Text style={s.muted} numberOfLines={2}>
-            {recurring.length ? t('recurringDesc', { x: euros(recurring.reduce((sum, r) => sum + r.amount_cents, 0)) }) : t('recurringEmpty')}
-          </Text>
-        </View>
-        <Text style={[s.link, { padding: 0 }]}>{t('manage')}</Text>
-      </Pressable>
-
-      {suggestions.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <Text style={s.label}>{t('addCat')}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {suggestions.map(([icon, n]) => <Chip key={n} icon={icon} label={n} on={false} onPress={() => addCategory(icon, n)} />)}
-          </View>
-        </View>
+      {planned > 0 && (
+        <Pressable onPress={() => router.push('/expenses')} style={[s.card, { backgroundColor: c.accent, borderColor: c.accent, gap: 8 }]}>
+          <Text style={[s.label, { color: c.onAccent, opacity: 0.8 }]}>{t('leftThisMonth')}</Text>
+          <Text style={[s.hero, { color: c.onAccent }]}>{euros(left)}</Text>
+          <Progress ratio={spent / planned} color={left < 0 ? c.warning : c.onAccent} track="rgba(255,255,255,0.25)" height={8} />
+          {left > 0 && <Text style={{ fontFamily: f.body, color: c.onAccent, opacity: 0.9 }}>{t('perDay', { x: euros(Math.floor(left / daysLeft)) })}</Text>}
+        </Pressable>
       )}
-      <TextInput style={s.input} placeholder={t('otherCatPh')} placeholderTextColor={c.muted}
-        value={name} onChangeText={setName} returnKeyType="done"
-        onSubmitEditing={() => { addCategory('pricetag-outline', name); setName(''); }} />
-      {cats.length > 0 && <Text style={[s.muted, { textAlign: 'center' }]}>{t('catHint')}</Text>}
+
+      <Section title={t('todayTodo')} href="/chores">
+        {todo.length === 0
+          ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+              <Ionicons name="checkmark-done-circle" size={24} color={c.success} />
+              <Text style={s.muted}>{t('allDone')}</Text>
+            </View>
+          : todo.map((ch, i) => <ChoreRow key={ch.id} ch={ch} couple={couple} last={i === todo.length - 1} />)}
+      </Section>
+
+      <Section title={t('nextAppt')} href="/calendar">
+        {next
+          ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+              <IconBubble name={kindOf(next.kind)?.icon ?? 'calendar-outline'} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={s.strong} numberOfLines={1}>{next.title}</Text>
+                <Text style={s.muted}>
+                  {[days === 0 ? t('today') : days === 1 ? t('tomorrow') : t('inDays', { n: days }), next.at?.slice(0, 5)].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <PersonTag couple={couple} userId={next.who} none={t('both')} />
+            </View>
+          : <Text style={[s.muted, { paddingVertical: 8 }]}>{t('noUpcoming')}</Text>}
+      </Section>
+
+      {expenses.length > 0 && (
+        <Section title={t('latest')} href="/expenses">
+          {expenses.slice(0, 3).map((e, i) => (
+            <View key={e.id} style={[s.row, i === Math.min(expenses.length, 3) - 1 && { borderBottomWidth: 0 }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={s.strong} numberOfLines={1}>{e.note || cats.find((k) => k.id === e.category_id)?.name || t('noCategory')}</Text>
+                <PersonTag couple={couple} userId={e.paid_by} />
+              </View>
+              <Text style={s.num}>{euros(e.amount_cents)}</Text>
+            </View>
+          ))}
+        </Section>
+      )}
+
+      <Section title={t('goals')} href="/goals">
+        {goal
+          ? <View style={{ gap: 8, paddingVertical: 6 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <Text style={s.strong}>{goal.name}</Text>
+                <Text style={s.muted}>{t('savedOf', { saved: euros(saved), target: euros(goal.target_cents) })}</Text>
+              </View>
+              <Progress ratio={saved / goal.target_cents} color={c.success} height={8} />
+            </View>
+          : <Text style={[s.muted, { paddingVertical: 8 }]}>{t('goalsEmpty')}</Text>}
+      </Section>
     </ScrollView>
   );
 }

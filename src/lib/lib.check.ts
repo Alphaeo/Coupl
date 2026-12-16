@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types src/lib/lib.check.ts
 import assert from 'node:assert';
-import { isoDay, monthGrid, monthStart, weekStart } from './dates.ts';
+import { daysUntil, isoDay, monthGrid, monthStart, parseDay, showDay, weekIndex, weekStart } from './dates.ts';
 import { balance, myShare, parseCents } from './money.ts';
 
 const e = (paid_by: string, amount_cents: number) =>
@@ -30,4 +30,19 @@ const dec = monthGrid(2026, 11); // 1 Dec 2026 is a Tuesday
 assert.equal(dec[0], null);
 assert.equal(dec[1], 1);
 assert.equal(dec.length, 1 + 31);
+// Consecutive weeks alternate; every day of a week shares its index (Mon 14 → Sun 20 Dec 2026).
+assert.equal(weekIndex(new Date(2026, 11, 14)), weekIndex(new Date(2026, 11, 20, 23)));
+assert.equal(weekIndex(new Date(2026, 11, 21)) - weekIndex(new Date(2026, 11, 14)), 1);
+assert.equal(weekIndex(new Date(2026, 2, 30)) - weekIndex(new Date(2026, 2, 23)), 1); // across the March DST change
+assert.equal(weekIndex(new Date(1970, 0, 5)), 0);
+// Dates typed by hand.
+assert.equal(parseDay('31/12/2027'), '2027-12-31');
+assert.equal(parseDay(' 1/2/2026 '), '2026-02-01');
+assert.equal(parseDay('31/02/2026'), null);
+assert.equal(parseDay('2026-02-01'), null);
+assert.equal(showDay('2027-12-31'), '31/12/2027');
+assert.equal(daysUntil('2026-03-31', new Date(2026, 2, 1, 23, 0)), 30); // across the DST change
+assert.equal(daysUntil('2026-02-27', new Date(2026, 2, 1)), -2);
+
 console.log('lib ok');
+

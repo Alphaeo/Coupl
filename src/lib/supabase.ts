@@ -21,7 +21,7 @@ AppState.addEventListener('change', (state) => {
   else supabase.auth.stopAutoRefresh();
 });
 
-export type Member = { user_id: string; name: string; salary_cents: number };
+export type Member = { user_id: string; name: string; salary_cents: number; color?: string | null };
 export type Category = { id: string; name: string; icon: string; limit_cents: number };
 export type Expense = {
   id: string;
@@ -32,7 +32,7 @@ export type Expense = {
   spent_on: string;
 };
 export type Chore = {
-  id: string; title: string; category: string; weekly: boolean;
+  id: string; title: string; category: string; weekly: boolean; rotate: boolean;
   assigned_to: string | null; done_at: string | null;
 };
 export type CalendarEvent = {
@@ -43,4 +43,8 @@ export type Grocery = { id: string; item: string; done: boolean };
 export type CoupleSettings = Split & { settled_at: string | null };
 export type Recurring = {
   id: string; label: string; amount_cents: number; category_id: string | null; paid_by: string; day: number;
+  kind: string; ends_on: string | null; prev_amount_cents: number | null; price_changed_on: string | null;
 };
+export type Doc = { id: string; title: string; kind: string; expires_on: string | null; path: string | null; mime: string | null };
+export type Goal = { id: string; name: string; target_cents: number; due_on: string | null };
+export type GoalDeposit = { id: string; goal_id: string; member_id: string; amount_cents: number; created_at: string };
