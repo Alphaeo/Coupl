@@ -64,7 +64,7 @@ const fr = {
   q4: 'Aide-nous à fixer nos plafonds de budget', askPh: 'Votre question…', send: 'Envoyer',
   chatError: 'Oups, le conseiller ne répond pas ({d}).', emptyReply: 'Réponse vide.',
 
-  settings: 'Paramètres', services: 'Services', yourCouple: 'Votre couple',
+  settings: 'Paramètres', services: 'Services', settingsDesc: 'Profil, langue, thème, notifications, partage', servicesDesc: 'Résumés, conseiller, documents, offres', svcFollow: 'Suivi', svcTools: 'Outils', yourCouple: 'Votre couple',
   notJoined: 'Ton/ta partenaire n’a pas encore rejoint. Partage ce code :', shareCode: 'Partager le code', refresh: 'Actualiser',
   myName: 'Mon prénom', nameSaved: 'Prénom enregistré.', language: 'Langue', coupleCode: 'Code du couple : {c}',
   invite: 'Rejoins-moi sur Coupl avec le code {c}', advisorDesc: 'Des idées à partir de vos données',
@@ -83,7 +83,7 @@ const fr = {
 
   sixMonths: '6 derniers mois', spentIn: 'Dépensé en {m}', expensesOf: 'Dépenses de {m}', noExpensesMonth: 'Aucune dépense ce mois-là.',
 
-  recurring: 'Abonnements & charges fixes', recurringDesc: '{x} par mois, ajoutés automatiquement',
+  recurring: 'Dépenses récurrentes', recurringDesc: '{x} par mois, ajoutés automatiquement',
   recurringEmpty: 'Loyer, abonnements, crédit… Saisis-les une fois : elles s’ajoutent toutes seules chaque mois.',
   manage: 'Gérer', labelPh: 'Libellé, ex. Loyer', dayPh: 'Jour du mois (1-31)', everyMonthOn: 'Le {d} de chaque mois',
   addRecurring: 'Ajouter la dépense récurrente', badDay: 'Jour entre 1 et 31.', needLabel: 'Indique un libellé.',
@@ -217,7 +217,7 @@ const en: Record<Key, string> = {
   q4: 'Help us set our budget limits', askPh: 'Your question…', send: 'Send',
   chatError: 'Oops, the advisor isn’t answering ({d}).', emptyReply: 'Empty reply.',
 
-  settings: 'Settings', services: 'Services', yourCouple: 'Your couple',
+  settings: 'Settings', services: 'Services', settingsDesc: 'Profile, language, theme, notifications, split', servicesDesc: 'Recaps, advisor, documents, offers', svcFollow: 'Tracking', svcTools: 'Tools', yourCouple: 'Your couple',
   notJoined: 'Your partner hasn’t joined yet. Share this code:', shareCode: 'Share the code', refresh: 'Refresh',
   myName: 'My first name', nameSaved: 'Name saved.', language: 'Language', coupleCode: 'Couple code: {c}',
   invite: 'Join me on Coupl with the code {c}', advisorDesc: 'Ideas based on your data',
@@ -236,7 +236,7 @@ const en: Record<Key, string> = {
 
   sixMonths: 'Last 6 months', spentIn: 'Spent in {m}', expensesOf: '{m} expenses', noExpensesMonth: 'No expenses that month.',
 
-  recurring: 'Subscriptions & fixed costs', recurringDesc: '{x} a month, added automatically',
+  recurring: 'Recurring expenses', recurringDesc: '{x} a month, added automatically',
   recurringEmpty: 'Rent, subscriptions, loans… Enter them once and they’re added every month.',
   manage: 'Manage', labelPh: 'Label, e.g. Rent', dayPh: 'Day of month (1-31)', everyMonthOn: 'Day {d} of every month',
   addRecurring: 'Add recurring expense', badDay: 'Day between 1 and 31.', needLabel: 'Enter a label.',
@@ -368,7 +368,7 @@ const ko: Record<Key, string> = {
   q4: '예산 한도 정하는 걸 도와줘', askPh: '질문을 입력하세요…', send: '보내기',
   chatError: '상담사가 응답하지 않아요 ({d}).', emptyReply: '빈 응답이에요.',
 
-  settings: '설정', services: '서비스', yourCouple: '우리 커플',
+  settings: '설정', services: '서비스', settingsDesc: '프로필, 언어, 테마, 알림, 분담', servicesDesc: '요약, 조언자, 문서, 혜택', svcFollow: '기록', svcTools: '도구', yourCouple: '우리 커플',
   notJoined: '파트너가 아직 참여하지 않았어요. 이 코드를 공유하세요:', shareCode: '코드 공유', refresh: '새로고침',
   myName: '내 이름', nameSaved: '이름이 저장되었어요.', language: '언어', coupleCode: '커플 코드: {c}',
   invite: 'Coupl에서 함께해요! 코드: {c}', advisorDesc: '우리 데이터를 바탕으로 한 아이디어',
@@ -387,7 +387,7 @@ const ko: Record<Key, string> = {
 
   sixMonths: '최근 6개월', spentIn: '{m} 지출', expensesOf: '{m} 지출 내역', noExpensesMonth: '그달에는 지출이 없어요.',
 
-  recurring: '구독 & 고정 지출', recurringDesc: '매달 {x}, 자동으로 추가돼요',
+  recurring: '정기 지출', recurringDesc: '매달 {x}, 자동으로 추가돼요',
   recurringEmpty: '월세, 구독, 대출… 한 번만 입력하면 매달 자동으로 추가돼요.',
   manage: '관리', labelPh: '항목명, 예: 월세', dayPh: '매달 날짜 (1-31)', everyMonthOn: '매달 {d}일',
   addRecurring: '정기 지출 추가', badDay: '1에서 31 사이로 입력하세요.', needLabel: '항목명을 입력하세요.',

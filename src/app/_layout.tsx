@@ -120,6 +120,8 @@ export default function RootLayout() {
           <Stack.Screen name="recurring" options={{ presentation: 'modal', title: t('recurring') }} />
           <Stack.Screen name="goals" options={{ presentation: 'modal', title: t('goals') }} />
           <Stack.Screen name="summary" options={{ presentation: 'modal', title: t('weekSummary') }} />
+          <Stack.Screen name="settings" options={{ presentation: 'modal', title: t('settings') }} />
+          <Stack.Screen name="services" options={{ presentation: 'modal', title: t('services') }} />
           <Stack.Screen name="edit" options={{ presentation: 'modal', title: t('edit') }} />
           <Stack.Screen name="documents" options={{ presentation: 'modal', title: t('documents') }} />
           <Stack.Screen name="recap" options={{ presentation: 'modal', headerShown: false }} />
