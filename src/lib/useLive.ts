@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { supabase } from './supabase';
 
-type Table = 'expenses' | 'chores' | 'budget_categories' | 'events' | 'members';
+type Table = 'expenses' | 'chores' | 'budget_categories' | 'events' | 'members' | 'groceries';
 
 // Loads rows and reloads them whenever the partner (or I) change the table.
 export function useLive<T>(table: Table, query: () => PromiseLike<{ data: T[] | null }>) {

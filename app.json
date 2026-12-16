@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Duo",
-    "slug": "duo",
+    "name": "Coupl",
+    "slug": "coupl",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#1E5BD8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -25,9 +25,17 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#F3F6FB"
+        }
+      ]
     ],
-    "scheme": "duo",
+    "scheme": "coupl",
     "experiments": {
       "typedRoutes": true
     }

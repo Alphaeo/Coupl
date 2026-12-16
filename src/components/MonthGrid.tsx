@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Text, View } from 'react-native';
-import { isoDay, MONTHS, monthGrid } from '@/lib/dates';
+import { isoDay, monthGrid } from '@/lib/dates';
+import { locale, t } from '@/lib/i18n';
 import { c, f, s } from '@/lib/ui';
 
-const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const cell = { width: `${100 / 7}%` } as const;
 
 // Month calendar. `month` is the 1st of the shown month; `marked` = ISO days with a dot.
@@ -16,11 +16,13 @@ export default function MonthGrid({ month, onMonth, selected, onSelect, marked =
   return (
     <View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-        <Text style={s.h2}>{MONTHS[m]} {y}</Text>
+        <Text style={[s.h2, { textTransform: 'capitalize' }]}>
+          {month.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}
+        </Text>
         <View style={{ flexDirection: 'row', gap: 4 }}>
           {[-1, 1].map((n) => (
             <Pressable key={n} onPress={() => onMonth(new Date(y, m + n, 1))} hitSlop={8}
-              accessibilityLabel={n < 0 ? 'Mois précédent' : 'Mois suivant'}
+              accessibilityLabel={n < 0 ? t('prevMonth') : t('nextMonth')}
               style={{ width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
                 backgroundColor: c.accentSoft }}>
               <Ionicons name={n < 0 ? 'chevron-back' : 'chevron-forward'} size={18} color={c.accent} />
@@ -29,7 +31,7 @@ export default function MonthGrid({ month, onMonth, selected, onSelect, marked =
         </View>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {WEEKDAYS.map((d, i) => (
+        {Array.from(t('weekdays')).map((d, i) => (
           <Text key={i} style={[s.label, cell, { textAlign: 'center', marginBottom: 6 }]}>{d}</Text>
         ))}
         {monthGrid(y, m).map((d, i) => {

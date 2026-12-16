@@ -22,6 +22,7 @@ export const f = {
   displayMedium: 'BricolageGrotesque_600SemiBold',
   body: 'Manrope_500Medium',
   bodyBold: 'Manrope_700Bold',
+  brand: 'Fraunces_600SemiBold', // wordmark only
 };
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];

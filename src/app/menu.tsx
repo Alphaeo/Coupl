@@ -1,29 +1,48 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Pressable, ScrollView, Share, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Chip from '@/components/Chip';
+import Logo from '@/components/Logo';
 import { useCouple } from '@/lib/couple';
+import { getLang, LANGS, setLang, t } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
-import { c, s, type IconName } from '@/lib/ui';
+import { c, f, s, type IconName } from '@/lib/ui';
 
-function Item({ icon, label, onPress, danger, last }:
-  { icon: IconName; label: string; onPress: () => void; danger?: boolean; last?: boolean }) {
+function Item({ icon, label, sub, onPress, danger, badge }:
+  { icon: IconName; label: string; sub?: string; onPress?: () => void; danger?: boolean; badge?: string }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.row, last && { borderBottomWidth: 0 }, { opacity: pressed ? 0.6 : 1 }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Ionicons name={icon} size={20} color={danger ? c.danger : c.accent} />
+    <Pressable onPress={onPress} disabled={!onPress}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, opacity: pressed ? 0.6 : 1 })}>
+      <Ionicons name={icon} size={20} color={danger ? c.danger : c.accent} />
+      <View style={{ flex: 1 }}>
         <Text style={[s.text, danger && { color: c.danger }]}>{label}</Text>
+        {sub && <Text style={s.muted}>{sub}</Text>}
       </View>
-      {!danger && <Ionicons name="chevron-forward" size={18} color={c.muted} />}
+      {badge
+        ? <Text style={{ fontFamily: f.bodyBold, fontSize: 12, color: c.accent, backgroundColor: c.accentSoft,
+            paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' }}>{badge}</Text>
+        : onPress && !danger && <Ionicons name="chevron-forward" size={18} color={c.muted} />}
     </Pressable>
   );
 }
 
+// Side panel sliding in from the right over a dimmed backdrop (route presented as a transparent modal).
 export default function Menu() {
   const couple = useCouple();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const panel = Math.min(360, width * 0.86);
+  const [x] = useState(() => new Animated.Value(panel));
   const [name, setName] = useState(couple.me.name);
   const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    Animated.timing(x, { toValue: 0, duration: 200, useNativeDriver: true }).start();
+  }, [x]);
+  const close = () => Animated.timing(x, { toValue: panel, duration: 160, useNativeDriver: true }).start(() => router.back());
 
   async function saveName() {
     if (!name.trim() || name.trim() === couple.me.name) return;
@@ -31,37 +50,61 @@ export default function Menu() {
     if (!error) { setSaved(true); couple.reload?.(); }
   }
 
-  const invite = () => Share.share({ message: `Rejoins-moi sur Duo avec le code ${couple.inviteCode}` });
+  const invite = () => Share.share({ message: t('invite', { c: couple.inviteCode }) });
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
-      <View style={s.card}>
-        <Text style={s.label}>Votre duo</Text>
-        <Text style={s.h1}>{couple.me.name}{couple.partner ? ` & ${couple.partner.name}` : ''}</Text>
-        {!couple.partner && (
-          <>
-            <Text style={s.muted}>{"Ton/ta partenaire n'a pas encore rejoint. Partage ce code :"}</Text>
-            <Text style={[s.hero, { letterSpacing: 6, color: c.accent }]}>{couple.inviteCode}</Text>
-            <Pressable style={s.button} onPress={invite}><Text style={s.buttonText}>Partager le code</Text></Pressable>
-            <Text style={s.link} onPress={couple.reload}>Actualiser</Text>
-          </>
-        )}
-      </View>
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(13,27,46,0.4)' }} onPress={close} accessibilityLabel={t('closeMenu')} />
+      <Animated.View style={[s.floating, { position: 'absolute', right: 0, top: 0, bottom: 0, width: panel,
+        backgroundColor: c.bg, transform: [{ translateX: x }] }]}>
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24, gap: 16 }}
+          keyboardShouldPersistTaps="handled">
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Logo size={26} />
+            <Pressable onPress={close} hitSlop={8} accessibilityLabel={t('closeMenu')}>
+              <Ionicons name="close" size={24} color={c.text} />
+            </Pressable>
+          </View>
 
-      <View style={s.card}>
-        <Text style={s.label}>Mon prénom</Text>
-        <TextInput style={s.input} value={name} onChangeText={(t) => { setName(t); setSaved(false); }}
-          onEndEditing={saveName} returnKeyType="done" />
-        {saved && <Text style={[s.muted, { color: c.success }]}>Prénom enregistré.</Text>}
-      </View>
+          <View style={s.card}>
+            <Text style={s.label}>{t('yourCouple')}</Text>
+            <Text style={s.h2}>{couple.me.name}{couple.partner ? ` & ${couple.partner.name}` : ''}</Text>
+            {!couple.partner && (
+              <>
+                <Text style={s.muted}>{t('notJoined')}</Text>
+                <Text style={[s.hero, { letterSpacing: 6, color: c.accent }]}>{couple.inviteCode}</Text>
+                <Pressable style={s.button} onPress={invite}><Text style={s.buttonText}>{t('shareCode')}</Text></Pressable>
+                <Text style={s.link} onPress={couple.reload}>{t('refresh')}</Text>
+              </>
+            )}
+          </View>
 
-      <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
-        <Item icon="chatbubble-ellipses-outline" label="Demander un conseil" onPress={() => { router.back(); router.push('/chat'); }} />
-        {couple.partner && <Item icon="key-outline" label={`Code du duo : ${couple.inviteCode}`} onPress={invite} />}
-        <Item icon="log-out-outline" label="Se déconnecter" danger last onPress={() => supabase.auth.signOut()} />
-      </View>
+          <Text style={s.label}>{t('settings')}</Text>
+          <View style={s.card}>
+            <Text style={s.strong}>{t('myName')}</Text>
+            <TextInput style={s.input} value={name} onChangeText={(v) => { setName(v); setSaved(false); }}
+              onEndEditing={saveName} returnKeyType="done" />
+            {saved && <Text style={[s.muted, { color: c.success }]}>{t('nameSaved')}</Text>}
+            <Text style={s.strong}>{t('language')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {LANGS.map((l) => <Chip key={l.code} label={l.label} on={getLang() === l.code} onPress={() => setLang(l.code)} />)}
+            </View>
+          </View>
+          <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
+            {couple.partner && <Item icon="key-outline" label={t('coupleCode', { c: couple.inviteCode })} onPress={invite} />}
+            <Item icon="log-out-outline" label={t('signOut')} danger onPress={() => supabase.auth.signOut()} />
+          </View>
 
-      <Text style={[s.muted, { textAlign: 'center' }]}>Duo · version {Constants.expoConfig?.version}</Text>
-    </ScrollView>
+          <Text style={s.label}>{t('services')}</Text>
+          <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
+            <Item icon="chatbubble-ellipses-outline" label={t('advisor')} sub={t('advisorDesc')}
+              onPress={() => { router.back(); router.push('/chat'); }} />
+            <Item icon="pricetags-outline" label={t('offers')} sub={t('offersSoon')} badge={t('soon')} />
+          </View>
+
+          <Text style={[s.muted, { textAlign: 'center' }]}>{t('version', { v: Constants.expoConfig?.version ?? '' })}</Text>
+        </ScrollView>
+      </Animated.View>
+    </View>
   );
 }

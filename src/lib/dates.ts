@@ -19,8 +19,5 @@ export function monthGrid(year: number, month: number): (number | null)[] {
   return [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
 }
 
-export const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet',
-  'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-
 // HH:MM, 24h.
 export const TIME_RE = /^([01]?\d|2[0-3]):[0-5]\d$/;

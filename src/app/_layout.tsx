@@ -1,23 +1,50 @@
 import { BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
+import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
 import { Manrope_500Medium, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import type { Session } from '@supabase/supabase-js';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Animated, View } from 'react-native';
+import { Rings } from '@/components/Logo';
 import { CoupleContext, type Couple } from '@/lib/couple';
+import { t, useLang } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { c, f, s } from '@/lib/ui';
 import Login from '@/screens/Login';
 import SetupCouple from '@/screens/SetupCouple';
 
+SplashScreen.preventAutoHideAsync();
+
+// Shown while the session and couple load: the logo breathing slowly.
+function Loading() {
+  const [pulse] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 0.45, duration: 700, useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+  return (
+    <View style={[s.screen, { alignItems: 'center', justifyContent: 'center' }]}>
+      <Animated.View style={{ opacity: pulse }}><Rings size={72} /></Animated.View>
+    </View>
+  );
+}
+
 export default function RootLayout() {
+  const lang = useLang();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [couple, setCouple] = useState<Couple | null | undefined>(undefined);
   const [fontsLoaded] = useFonts({
-    BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, Manrope_500Medium, Manrope_700Bold,
+    BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, Manrope_500Medium, Manrope_700Bold, Fraunces_600SemiBold,
   });
+
+  useEffect(() => { if (fontsLoaded) SplashScreen.hideAsync(); }, [fontsLoaded]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -48,7 +75,7 @@ export default function RootLayout() {
 
   let body;
   if (!fontsLoaded || session === undefined || (session && couple === undefined)) {
-    body = <View style={[s.screen, { justifyContent: 'center' }]}><ActivityIndicator color={c.accent} /></View>;
+    body = <Loading />;
   } else if (!session) {
     body = <Login />;
   } else if (!couple) {
@@ -64,14 +91,16 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: c.bg },
         }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="add-expense" options={{ presentation: 'modal', title: 'Nouvelle dépense' }} />
-          <Stack.Screen name="appointment" options={{ presentation: 'modal', title: 'Nouveau rendez-vous' }} />
-          <Stack.Screen name="chat" options={{ presentation: 'modal', title: 'Conseiller' }} />
-          <Stack.Screen name="menu" options={{ presentation: 'modal', title: 'Réglages' }} />
+          <Stack.Screen name="add-expense" options={{ presentation: 'modal', title: t('newExpense') }} />
+          <Stack.Screen name="appointment" options={{ presentation: 'modal', title: t('newAppt') }} />
+          <Stack.Screen name="chat" options={{ presentation: 'modal', title: t('advisor') }} />
+          <Stack.Screen name="menu" options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false,
+            contentStyle: { backgroundColor: 'transparent' } }} />
         </Stack>
       </CoupleContext.Provider>
     );
   }
 
-  return <>{body}<StatusBar style="dark" /></>;
+  // key: a language change remounts the whole tree so every t() call re-runs.
+  return <Fragment key={lang}>{body}<StatusBar style="dark" /></Fragment>;
 }

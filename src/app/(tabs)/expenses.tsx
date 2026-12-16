@@ -6,6 +6,7 @@ import IconBubble from '@/components/IconBubble';
 import Skeleton from '@/components/Skeleton';
 import { nameOf, useCouple } from '@/lib/couple';
 import { monthStart } from '@/lib/dates';
+import { locale, t } from '@/lib/i18n';
 import { balance, euros } from '@/lib/money';
 import { supabase, type Category, type Expense } from '@/lib/supabase';
 import { c, s, type IconName } from '@/lib/ui';
@@ -20,7 +21,7 @@ function Bar({ ratio, over }: { ratio: number; over: boolean }) {
 }
 
 const shortDate = (iso: string) =>
-  new Date(iso + 'T00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  new Date(iso + 'T00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 
 export default function Expenses() {
   const couple = useCouple();
@@ -34,14 +35,14 @@ export default function Expenses() {
   const total = rows.reduce((t, e) => t + e.amount_cents, 0);
   const planned = cats.reduce((t, k) => t + k.limit_cents, 0);
   const b = balance(rows, couple.me.user_id);
-  const partner = couple.partner?.name ?? 'ton/ta partenaire';
+  const partner = couple.partner?.name ?? t('partner');
   const catOf = (id: string | null) => cats.find((k) => k.id === id);
   const open = (id?: string) => router.push(id ? { pathname: '/add-expense', params: { id } } : '/add-expense');
 
   return (
     <ScrollView style={s.screen} contentContainerStyle={s.content}>
       <View style={s.card}>
-        <Text style={s.label}>Dépensé ce mois-ci</Text>
+        <Text style={s.label}>{t('spentMonth')}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
           <Text style={s.hero}>{euros(total)}</Text>
           {planned > 0 && <Text style={s.muted}>/ {euros(planned)}</Text>}
@@ -50,14 +51,14 @@ export default function Expenses() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.bg, borderRadius: 8, padding: 10 }}>
           <Ionicons name="swap-horizontal" size={18} color={c.accent} />
           <Text style={s.text}>
-            {b === 0 ? 'Vous êtes quittes.' : b > 0 ? `${partner} te doit ${euros(b)}` : `Tu dois ${euros(-b)} à ${partner}`}
+            {b === 0 ? t('even') : b > 0 ? t('owesYou', { p: partner, x: euros(b) }) : t('youOwe', { p: partner, x: euros(-b) })}
           </Text>
         </View>
       </View>
 
       {cats.some((k) => k.limit_cents > 0 || spentBy(k.id) > 0) && (
         <View style={s.card}>
-          <Text style={s.label}>Par catégorie</Text>
+          <Text style={s.label}>{t('byCat')}</Text>
           {cats.filter((k) => k.limit_cents > 0 || spentBy(k.id) > 0).map((k) => {
             const spent = spentBy(k.id);
             const over = k.limit_cents > 0 && spent > k.limit_cents;
@@ -80,14 +81,14 @@ export default function Expenses() {
       )}
 
       <View style={[s.card, { gap: 0 }]}>
-        <Text style={[s.label, { marginBottom: 4 }]}>Dernières dépenses</Text>
+        <Text style={[s.label, { marginBottom: 4 }]}>{t('latest')}</Text>
         {!loaded && <Skeleton />}
         {loaded && rows.length === 0 && (
           <View style={{ paddingVertical: 12, gap: 12 }}>
             <Text style={s.muted}>
-              {"Aucune dépense ce mois-ci. Ajoute la première, par exemple les courses de la semaine."}
+              {t('noExpenses')}
             </Text>
-            <Pressable style={s.button} onPress={() => open()}><Text style={s.buttonText}>Ajouter une dépense</Text></Pressable>
+            <Pressable style={s.button} onPress={() => open()}><Text style={s.buttonText}>{t('addExpense')}</Text></Pressable>
           </View>
         )}
         {rows.map((e, i) => {
@@ -98,7 +99,7 @@ export default function Expenses() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
                 <IconBubble name={(k?.icon ?? 'pricetag-outline') as IconName} />
                 <View style={{ flex: 1 }}>
-                  <Text style={s.strong} numberOfLines={1}>{e.note || k?.name || 'Sans catégorie'}</Text>
+                  <Text style={s.strong} numberOfLines={1}>{e.note || k?.name || t('noCategory')}</Text>
                   <Text style={s.muted}>{nameOf(couple, e.paid_by)} · {shortDate(e.spent_on)}</Text>
                 </View>
               </View>

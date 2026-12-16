@@ -6,6 +6,7 @@ import MonthGrid from '@/components/MonthGrid';
 import { kindOf } from '@/lib/appointments';
 import { nameOf, useCouple } from '@/lib/couple';
 import { isoDay, TIME_RE } from '@/lib/dates';
+import { locale, t } from '@/lib/i18n';
 import { supabase, type CalendarEvent } from '@/lib/supabase';
 import { c, s } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
@@ -28,8 +29,8 @@ export default function Calendar() {
   const dayEvents = rows.filter((e) => e.day === selected);
 
   async function add() {
-    if (!title.trim()) return setError('Donne un titre à l’événement.');
-    if (at && !TIME_RE.test(at)) return setError('Heure au format 19:30.');
+    if (!title.trim()) return setError(t('needTitle'));
+    if (at && !TIME_RE.test(at)) return setError(t('badTime'));
     const { error } = await supabase.from('events').insert({
       couple_id: couple.coupleId, title: title.trim(), day: selected, at: at || null, who,
     });
@@ -45,9 +46,9 @@ export default function Calendar() {
 
       <View style={[s.card, { gap: 0 }]}>
         <Text style={[s.label, { marginBottom: 4 }]}>
-          {new Date(selected + 'T00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+          {new Date(selected + 'T00:00').toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}
         </Text>
-        {dayEvents.length === 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>Rien de prévu ce jour-là.</Text>}
+        {dayEvents.length === 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>{t('nothingThatDay')}</Text>}
         {dayEvents.map((e, i) => {
           const k = kindOf(e.kind);
           return (
@@ -58,7 +59,7 @@ export default function Calendar() {
                 <View style={{ flex: 1 }}>
                   <Text style={s.strong} numberOfLines={1}>{e.title}</Text>
                   <Text style={s.muted}>
-                    {[e.at?.slice(0, 5), k?.label, e.who ? nameOf(couple, e.who) : 'Nous deux'].filter(Boolean).join(' · ')}
+                    {[e.at?.slice(0, 5), k?.label, e.who ? nameOf(couple, e.who) : t('both')].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
               </View>
@@ -68,21 +69,21 @@ export default function Calendar() {
       </View>
 
       <View style={s.card}>
-        <Text style={s.label}>Ajouter ce jour-là</Text>
-        <TextInput style={s.input} placeholder="Ex. Dîner chez mes parents" placeholderTextColor={c.muted}
+        <Text style={s.label}>{t('addThatDay')}</Text>
+        <TextInput style={s.input} placeholder={t('eventPh')} placeholderTextColor={c.muted}
           value={title} onChangeText={setTitle} />
-        <TextInput style={s.input} placeholder="Heure (facultatif), ex. 19:30" placeholderTextColor={c.muted}
+        <TextInput style={s.input} placeholder={t('optTimePh')} placeholderTextColor={c.muted}
           keyboardType="numbers-and-punctuation" value={at} onChangeText={setAt} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Chip icon="people-outline" label="Nous deux" on={who === null} onPress={() => setWho(null)} />
+          <Chip icon="people-outline" label={t('both')} on={who === null} onPress={() => setWho(null)} />
           {[couple.me, couple.partner].filter((p) => !!p).map((p) => (
             <Chip key={p.user_id} icon="person-outline" label={p.name} on={who === p.user_id} onPress={() => setWho(p.user_id)} />
           ))}
         </View>
         {error && <Text style={s.error}>{error}</Text>}
-        <Pressable style={s.button} onPress={add}><Text style={s.buttonText}>Ajouter à l’agenda</Text></Pressable>
+        <Pressable style={s.button} onPress={add}><Text style={s.buttonText}>{t('addToAgenda')}</Text></Pressable>
       </View>
-      <Text style={[s.muted, { textAlign: 'center' }]}>Appui long sur un événement pour le supprimer</Text>
+      <Text style={[s.muted, { textAlign: 'center' }]}>{t('eventHint')}</Text>
     </ScrollView>
   );
 }

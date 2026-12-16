@@ -38,3 +38,4 @@ export type CalendarEvent = {
   id: string; title: string; day: string; at: string | null; who: string | null;
   kind: string | null; place: string | null; notes: string | null;
 };
+export type Grocery = { id: string; item: string; done: boolean };

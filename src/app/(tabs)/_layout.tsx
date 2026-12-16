@@ -2,14 +2,15 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Tabs } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { t } from '@/lib/i18n';
 import { c, f, s, type IconName } from '@/lib/ui';
 
-const TABS: { name: string; title: string; icon: IconName; add?: '/add-expense' | '/appointment' }[] = [
-  { name: 'index', title: 'Budget', icon: 'wallet-outline' },
-  { name: 'expenses', title: 'Dépenses', icon: 'receipt-outline', add: '/add-expense' },
-  { name: 'chores', title: 'Tâches', icon: 'checkbox-outline' },
-  { name: 'calendar', title: 'Agenda', icon: 'calendar-outline' },
-  { name: 'appointments', title: 'Rendez-vous', icon: 'medkit-outline', add: '/appointment' },
+const TABS: { name: string; title: 'tab.budget' | 'tab.expenses' | 'tab.chores' | 'tab.calendar' | 'tab.appointments'; icon: IconName; add?: '/add-expense' | '/appointment' }[] = [
+  { name: 'index', title: 'tab.budget', icon: 'wallet-outline' },
+  { name: 'expenses', title: 'tab.expenses', icon: 'receipt-outline', add: '/add-expense' },
+  { name: 'chores', title: 'tab.chores', icon: 'checkbox-outline' },
+  { name: 'calendar', title: 'tab.calendar', icon: 'calendar-outline' },
+  { name: 'appointments', title: 'tab.appointments', icon: 'medkit-outline', add: '/appointment' },
 ];
 
 function HeaderButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
@@ -37,23 +38,23 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: c.muted,
         tabBarLabelStyle: { fontFamily: f.bodyBold, fontSize: 11 },
       }}>
-        {TABS.map((t) => (
-          <Tabs.Screen key={t.name} name={t.name} options={{
-            title: t.title,
+        {TABS.map((tab) => (
+          <Tabs.Screen key={tab.name} name={tab.name} options={{
+            title: t(tab.title),
             tabBarIcon: ({ color, focused }) => (
-              <Ionicons name={(focused ? t.icon.replace('-outline', '') : t.icon) as IconName} size={22} color={color as string} />
+              <Ionicons name={(focused ? tab.icon.replace('-outline', '') : tab.icon) as IconName} size={22} color={color as string} />
             ),
             headerRight: () => (
               <View style={{ flexDirection: 'row', gap: 4, marginRight: 12 }}>
-                {t.add && <HeaderButton icon="add" label="Ajouter" onPress={() => router.push(t.add!)} />}
-                <HeaderButton icon="menu" label="Réglages et options" onPress={() => router.push('/menu')} />
+                {tab.add && <HeaderButton icon="add" label={t('add')} onPress={() => router.push(tab.add!)} />}
+                <HeaderButton icon="menu" label={t('openMenu')} onPress={() => router.push('/menu')} />
               </View>
             ),
           }} />
         ))}
       </Tabs>
       <Pressable
-        accessibilityLabel="Ouvrir le conseiller"
+        accessibilityLabel={t('openAdvisor')}
         onPress={() => router.push('/chat')}
         style={({ pressed }) => [s.floating, {
           position: 'absolute', right: 20, bottom: insets.bottom + 62 + 16,

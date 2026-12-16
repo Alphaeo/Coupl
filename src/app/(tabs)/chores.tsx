@@ -6,11 +6,13 @@ import IconBubble from '@/components/IconBubble';
 import Skeleton from '@/components/Skeleton';
 import { nameOf, useCouple, type Couple } from '@/lib/couple';
 import { weekStart } from '@/lib/dates';
-import { supabase, type Chore } from '@/lib/supabase';
+import { t as tr, tk } from '@/lib/i18n';
+import { supabase, type Chore, type Grocery } from '@/lib/supabase';
 import { c, f, s, type IconName } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
 
 // Each chore category gets its own muted hue so tiles are scannable at a glance.
+// Keys are stored in chores.category (French codes); labels come from i18n.
 const CATEGORIES: Record<string, { icon: IconName; color: string }> = {
   Cuisine: { icon: 'restaurant-outline', color: '#C9822B' },
   Ménage: { icon: 'sparkles-outline', color: '#2F7FBF' },
@@ -48,9 +50,44 @@ function ChoreRow({ t, couple, onAccent, last }: { t: Chore; couple: Couple; onA
       <Pressable onPress={cycle} hitSlop={6} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6,
         backgroundColor: onAccent ? 'rgba(255,255,255,0.18)' : c.accentSoft }}>
         <Text style={{ fontFamily: f.bodyBold, fontSize: 13, color: onAccent ? c.onAccent : c.accent }}>
-          {t.assigned_to ? nameOf(couple, t.assigned_to) : 'Qui ?'}
+          {t.assigned_to ? nameOf(couple, t.assigned_to) : tr('who')}
         </Text>
       </Pressable>
+    </View>
+  );
+}
+
+// Shared shopping list: type several items at once, one per line.
+function GroceryList({ items, coupleId }: { items: Grocery[]; coupleId: string }) {
+  const [text, setText] = useState('');
+  async function add() {
+    const rows = text.split('\n').map((x) => x.trim()).filter(Boolean).map((item) => ({ couple_id: coupleId, item }));
+    if (!rows.length) return;
+    const { error } = await supabase.from('groceries').insert(rows);
+    if (!error) setText('');
+  }
+  const sorted = [...items].sort((a, b) => Number(a.done) - Number(b.done));
+  return (
+    <View style={[s.card, { gap: 0 }]}>
+      <Text style={[s.label, { marginBottom: 4 }]}>{tr('groceries')}</Text>
+      {items.length === 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>{tr('groceriesEmpty')}</Text>}
+      {sorted.map((g, i) => (
+        <Pressable key={g.id} style={[s.row, i === sorted.length - 1 && { borderBottomWidth: 0 }]}
+          onPress={() => supabase.from('groceries').update({ done: !g.done }).eq('id', g.id).then()}
+          onLongPress={() => supabase.from('groceries').delete().eq('id', g.id).then()}
+          accessibilityRole="checkbox" accessibilityState={{ checked: g.done }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Ionicons name={g.done ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={g.done ? c.success : CATEGORIES.Courses.color} />
+            <Text style={[s.text, { flex: 1 }, g.done && { opacity: 0.55, textDecorationLine: 'line-through' }]}>{g.item}</Text>
+          </View>
+        </Pressable>
+      ))}
+      <TextInput style={[s.input, { marginTop: 12, minHeight: 88, textAlignVertical: 'top' }]} multiline
+        placeholder={tr('groceriesPh')} placeholderTextColor={c.muted} value={text} onChangeText={setText} />
+      <Pressable style={[s.button, { marginTop: 12 }]} onPress={add}><Text style={s.buttonText}>{tr('addItems')}</Text></Pressable>
+      {items.some((g) => g.done) && (
+        <Text style={s.link} onPress={() => supabase.from('groceries').delete().eq('done', true).then()}>{tr('clearDone')}</Text>
+      )}
     </View>
   );
 }
@@ -59,6 +96,9 @@ export default function Chores() {
   const couple = useCouple();
   const query = useCallback(() => supabase.from('chores').select('*').order('created_at'), []);
   const { rows, loaded } = useLive<Chore>('chores', query);
+  const gQuery = useCallback(() => supabase.from('groceries').select('id, item, done').order('created_at'), []);
+  const { rows: groceries } = useLive<Grocery>('groceries', gQuery);
+  const toBuy = groceries.filter((g) => !g.done).length;
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Ménage');
   const [weekly, setWeekly] = useState(false);
@@ -79,7 +119,7 @@ export default function Chores() {
     <ScrollView style={s.screen} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       <View style={[s.card, { backgroundColor: c.accent, borderColor: c.accent, gap: 8 }]}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text style={[s.h2, { color: c.onAccent }]}>Cette semaine</Text>
+          <Text style={[s.h2, { color: c.onAccent }]}>{tr('thisWeek')}</Text>
           <Text style={{ fontFamily: f.bodyBold, color: c.onAccent, fontVariant: ['tabular-nums'] }}>
             {weekDone}/{weeklies.length}
           </Text>
@@ -89,7 +129,7 @@ export default function Chores() {
         </View>
         {weeklies.length === 0
           ? <Text style={{ fontFamily: f.body, color: c.onAccent, opacity: 0.9 }}>
-              {"Les incontournables de la semaine : sortir les poubelles, changer les draps… Coche « Chaque semaine » en ajoutant une tâche."}
+              {tr('weeklyEmpty')}
             </Text>
           : weeklies.map((t, i) => <ChoreRow key={t.id} t={t} couple={couple} onAccent last={i === weeklies.length - 1} />)}
       </View>
@@ -108,9 +148,9 @@ export default function Chores() {
               })}>
               {on ? <Ionicons name={icon} size={24} color={c.onAccent} /> : <IconBubble name={icon} color={color} size={36} />}
               <View>
-                <Text style={{ fontFamily: f.bodyBold, fontSize: 14, color: on ? c.onAccent : c.text }}>{name}</Text>
+                <Text style={{ fontFamily: f.bodyBold, fontSize: 14, color: on ? c.onAccent : c.text }}>{tk(`cat.${name}`)}</Text>
                 <Text style={{ fontFamily: f.body, fontSize: 12, color: on ? c.onAccent : c.muted }}>
-                  {todo === 0 ? 'Rien à faire' : `${todo} à faire`}
+                  {name === 'Courses' && toBuy ? tr('nToBuy', { n: toBuy }) : todo === 0 ? tr('nothingTodo') : tr('nTodo', { n: todo })}
                 </Text>
               </View>
             </Pressable>
@@ -118,29 +158,31 @@ export default function Chores() {
         })}
       </View>
 
+      {filter === 'Courses' && <GroceryList items={groceries} coupleId={couple.coupleId} />}
+
       <View style={[s.card, { gap: 0 }]}>
-        <Text style={[s.label, { marginBottom: 4 }]}>{filter ?? 'Toutes les tâches'}</Text>
+        <Text style={[s.label, { marginBottom: 4 }]}>{filter ? tk(`cat.${filter}`) : tr('allChores')}</Text>
         {!loaded && <Skeleton />}
-        {loaded && others.length === 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>Rien à faire ici. Profitez-en.</Text>}
+        {loaded && others.length === 0 && <Text style={[s.muted, { paddingVertical: 8 }]}>{tr('choresEmpty')}</Text>}
         {others.map((t, i) => <ChoreRow key={t.id} t={t} couple={couple} last={i === others.length - 1} />)}
       </View>
 
       <View style={s.card}>
-        <Text style={s.label}>Nouvelle tâche</Text>
-        <TextInput style={s.input} placeholder="Ex. Sortir les poubelles" placeholderTextColor={c.muted}
+        <Text style={s.label}>{tr('newChore')}</Text>
+        <TextInput style={s.input} placeholder={tr('chorePh')} placeholderTextColor={c.muted}
           value={title} onChangeText={setTitle} onSubmitEditing={add} returnKeyType="done" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {Object.entries(CATEGORIES).map(([name, { icon, color }]) => (
-            <Chip key={name} icon={icon} label={name} color={color} on={category === name} onPress={() => setCategory(name)} />
+            <Chip key={name} icon={icon} label={tk(`cat.${name}`)} color={color} on={category === name} onPress={() => setCategory(name)} />
           ))}
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={s.text}>Chaque semaine (obligatoire)</Text>
+          <Text style={s.text}>{tr('weekly')}</Text>
           <Switch value={weekly} onValueChange={setWeekly} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.surface} />
         </View>
-        <Pressable style={s.button} onPress={add}><Text style={s.buttonText}>Ajouter la tâche</Text></Pressable>
+        <Pressable style={s.button} onPress={add}><Text style={s.buttonText}>{tr('addChore')}</Text></Pressable>
       </View>
-      <Text style={[s.muted, { textAlign: 'center' }]}>Toucher pour cocher · appui long pour supprimer</Text>
+      <Text style={[s.muted, { textAlign: 'center' }]}>{tr('tapHint')}</Text>
     </ScrollView>
   );
 }

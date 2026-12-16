@@ -1,7 +1,10 @@
 import type { Expense } from './supabase';
 
+// Display locale, set by i18n (kept here so this file stays free of app imports).
+export const fmt = { locale: 'fr-FR' };
+
 export const euros = (cents: number) =>
-  (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+  (cents / 100).toLocaleString(fmt.locale, { style: 'currency', currency: 'EUR' });
 
 // "12,50" or "12.5" -> 1250. null if not a positive amount.
 export function parseCents(input: string): number | null {

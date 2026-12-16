@@ -6,15 +6,16 @@ import { withSupabase } from 'npm:@supabase/server@1';
 const MODELS = ['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const MAX_MESSAGES = 10; // Gemma : 16k tokens/min en entrée
 
-const SYSTEM = `Tu es le conseiller bienveillant d'un couple, dans l'app Duo.
+const SYSTEM = `Tu es le conseiller bienveillant d'un couple, dans l'app Coupl.
 Tu aides sur le budget, la répartition des tâches ménagères, les idées de sorties et l'organisation.
-Réponds en français, de façon concrète et courte (quelques phrases ou une petite liste).
+Réponds en {LANG}, de façon concrète et courte (quelques phrases ou une petite liste).
 Appuie-toi sur leurs données ci-dessous (montants en euros). Ne juge pas, reste équitable entre les deux.
 Tu n'es pas conseiller financier agréé : pour les placements ou crédits, reste général.
 Données du couple :
 `;
 
 type Msg = { role: 'user' | 'assistant'; content: string };
+const LANGS: Record<string, string> = { fr: 'français', en: 'anglais (English)', ko: 'coréen (한국어)' };
 
 export default {
   fetch: withSupabase({ auth: 'user' }, async (req, ctx) => {
@@ -51,7 +52,7 @@ export default {
 
     // API native Gemini : seule voie documentée pour Gemma (l'endpoint compatible OpenAI ne la cite pas).
     const payload = JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM + context }] },
+      systemInstruction: { parts: [{ text: SYSTEM.replace('{LANG}', LANGS[body.lang] ?? LANGS.fr) + context }] },
       contents: history.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
       // La réflexion du modèle consomme le budget de sortie : on la coupe et on laisse de la marge.
       generationConfig: { temperature: 0.5, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'minimal' } },
