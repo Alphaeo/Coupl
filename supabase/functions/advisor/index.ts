@@ -1,9 +1,10 @@
-// Conseiller du couple : lit les données du couple (sous RLS de l'appelant) et interroge Mistral.
-// La clé MISTRAL_API_KEY vit uniquement ici (secret Supabase), jamais dans l'app.
+// Conseiller du couple : lit les données du couple (sous RLS de l'appelant) et interroge Gemma via Google AI Studio.
+// La clé GEMINI_API_KEY vit uniquement ici (secret Supabase), jamais dans l'app.
 import { withSupabase } from 'npm:@supabase/server@1';
 
-const MODEL = 'mistral-small-latest';
-const MAX_MESSAGES = 20;
+// Si le premier est saturé (503) ou limité (429), on tente le suivant.
+const MODELS = ['gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const MAX_MESSAGES = 10; // Gemma : 16k tokens/min en entrée
 
 const SYSTEM = `Tu es le conseiller bienveillant d'un couple, dans l'app Duo.
 Tu aides sur le budget, la répartition des tâches ménagères, les idées de sorties et l'organisation.
@@ -48,21 +49,31 @@ export default {
       agenda_a_venir: events.data,
     });
 
-    const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${Deno.env.get('MISTRAL_API_KEY')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: 'system', content: SYSTEM + context }, ...history],
-        temperature: 0.5,
-        max_tokens: 700,
-      }),
+    // API native Gemini : seule voie documentée pour Gemma (l'endpoint compatible OpenAI ne la cite pas).
+    const payload = JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM + context }] },
+      contents: history.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+      // La réflexion du modèle consomme le budget de sortie : on la coupe et on laisse de la marge.
+      generationConfig: { temperature: 0.5, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'minimal' } },
     });
+    let res!: Response;
+    for (const model of MODELS) {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY') ?? '', 'Content-Type': 'application/json' },
+        body: payload,
+      });
+      if (res.status !== 503 && res.status !== 429) break;
+      console.error('gemini', model, res.status, await res.text());
+    }
     if (!res.ok) {
-      console.error('mistral', res.status, await res.text());
+      if (!res.bodyUsed) console.error('gemini', res.status, await res.text());
       return Response.json({ error: 'Le conseiller est indisponible pour le moment.' }, { status: 502 });
     }
     const data = await res.json();
-    return Response.json({ reply: data.choices?.[0]?.message?.content ?? '' });
+    const parts: { text?: string; thought?: boolean }[] = data.candidates?.[0]?.content?.parts ?? [];
+    const reply = parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
+    if (!reply) console.error('gemini vide', data.modelVersion, data.candidates?.[0]?.finishReason, JSON.stringify(data.promptFeedback ?? {}));
+    return Response.json({ reply });
   }),
 };

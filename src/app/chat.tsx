@@ -5,7 +5,7 @@ import Chip from '@/components/Chip';
 import { supabase } from '@/lib/supabase';
 import { c, f, s } from '@/lib/ui';
 
-// Mistral answers in light markdown: drop emphasis markers and turn list dashes into bullets.
+// The model answers in light markdown: drop emphasis markers and turn list dashes into bullets.
 const plain = (md: string) => md.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#+\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ');
 
 type Msg = { role: 'user' | 'assistant'; content: string };
