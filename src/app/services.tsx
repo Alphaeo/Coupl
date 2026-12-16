@@ -19,7 +19,7 @@ export default function Services() {
       <View style={[s.card, { paddingVertical: 4, gap: 0 }]}>
         <MenuItem icon="chatbubble-ellipses-outline" label={t('advisor')} sub={t('advisorDesc')} onPress={go('/chat')} />
         <MenuItem icon="folder-open-outline" label={t('documents')} sub={t('documentsDesc')} onPress={go('/documents')} />
-        <MenuItem icon="pricetags-outline" label={t('offers')} sub={t('offersSoon')} badge={t('soon')} />
+        <MenuItem icon="pricetags-outline" label={t('offers')} sub={t('offersDesc')} onPress={go('/offers')} />
       </View>
     </ScrollView>
   );

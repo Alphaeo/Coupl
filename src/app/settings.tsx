@@ -9,6 +9,7 @@ import type { Split } from '@/lib/money';
 import { setNotifEnabled, useNotifEnabled } from '@/lib/notify';
 import { supabase, type CoupleSettings } from '@/lib/supabase';
 import { c, s, type ThemePref, getThemePref, setThemePref } from '@/lib/ui';
+import { setPersonalOffers, usePersonalOffers } from '@/lib/useOffers';
 import { useLive } from '@/lib/useLive';
 
 // Profile, appearance, notifications, expense split and the couple code.
@@ -17,6 +18,7 @@ export default function Settings() {
   const [name, setName] = useState(couple.me.name);
   const [saved, setSaved] = useState(false);
   const notif = useNotifEnabled();
+  const personalOffers = usePersonalOffers();
   const [notifDenied, setNotifDenied] = useState(false);
   const settingsQuery = useCallback(() => supabase.from('couples').select('split_mode, split_pct, split_owner, settled_at'), []);
   const { rows: [split] } = useLive<CoupleSettings>('couples', settingsQuery);
@@ -75,6 +77,13 @@ export default function Settings() {
             onValueChange={(on) => setNotifEnabled(on).then((ok) => setNotifDenied(!ok))} />
         </View>
         {notifDenied && <Text style={s.error}>{t('notifDenied')}</Text>}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.strong}>{t('personalOffers')}</Text>
+            <Text style={s.muted}>{t('personalOffersDesc')}</Text>
+          </View>
+          <Switch value={personalOffers} trackColor={{ true: c.accent, false: c.line }} thumbColor={c.surface} onValueChange={setPersonalOffers} />
+        </View>
       </View>
 
       <View style={s.card}>

@@ -2,6 +2,7 @@
 import assert from 'node:assert';
 import { daysUntil, isoDay, monthGrid, monthStart, parseDay, showDay, weekIndex, weekStart } from './dates.ts';
 import { balance, myShare, parseCents } from './money.ts';
+import { matchOffers, type Offer } from './offers.ts';
 
 const e = (paid_by: string, amount_cents: number) =>
   ({ id: '', paid_by, amount_cents, category_id: null, note: null, spent_on: '' });
@@ -43,6 +44,21 @@ assert.equal(parseDay('2026-02-01'), null);
 assert.equal(showDay('2027-12-31'), '31/12/2027');
 assert.equal(daysUntil('2026-03-31', new Date(2026, 2, 1, 23, 0)), 30); // across the DST change
 assert.equal(daysUntil('2026-02-27', new Date(2026, 2, 1)), -2);
+
+// Offer targeting.
+const offer = (id: string, o: Partial<Offer>): Offer => ({ id, partner: 'P', title: id, description: null, gain: null, url: 'https://x',
+  lang: null, target_kind: null, target_category: null, min_cents: 0, sort: 0, ends_on: null, ...o });
+const matched = matchOffers([
+  offer('general', { sort: 9 }),
+  offer('energy', { target_kind: 'energy', min_cents: 10000 }),
+  offer('cheapEnergy', { target_kind: 'energy', min_cents: 20000 }),
+  offer('food', { target_category: 'COURSES', min_cents: 30000 }),
+  offer('korean', { lang: 'ko' }),
+], 'fr', [{ kind: 'energy', amount_cents: 6000 }, { kind: 'energy', amount_cents: 5000 }], [{ name: 'Courses', cents: 42000 }]);
+assert.deepEqual(matched.map((m) => m.offer.id), ['energy', 'food', 'general', 'cheapEnergy']); // relevant first, other language out
+assert.deepEqual(matched[0].why, { kind: 'energy' }); // 60 + 50 € >= 100 €
+assert.deepEqual(matched[1].why, { category: 'Courses' }); // case-insensitive
+assert.equal(matched[3].why, null); // 110 € < 200 €
 
 console.log('lib ok');
 

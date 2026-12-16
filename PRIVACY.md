@@ -30,6 +30,15 @@ Coupl n'affiche pas de publicité et ne vend aucune donnée.
   pour générer la réponse. Sur l'offre gratuite de Google, ces contenus peuvent être utilisés par Google pour améliorer ses services.
   N'utilisez pas ces deux fonctions si vous ne le souhaitez pas : le reste de l'application fonctionne sans elles.
 
+## Offres partenaires
+
+Coupl affiche des offres de partenaires (énergie, box internet, assurance…). Ce sont des liens d'affiliation :
+Coupl peut être rémunéré si vous souscrivez, ce qui est indiqué sur chaque offre (« Lien partenaire »).
+Le choix des offres adaptées à vos dépenses se fait **sur votre téléphone** : aucune dépense n'est transmise aux partenaires.
+Quand vous touchez une offre, Coupl enregistre seulement le clic (quelle offre, quand, pour quel couple), puis ouvre
+le site du partenaire, qui applique sa propre politique de confidentialité.
+Vous pouvez désactiver la personnalisation dans **Menu → Paramètres → Offres personnalisées**.
+
 ## Notifications
 
 Les rappels (rendez-vous, échéances, résumé de la semaine, récap du mois) sont programmés sur votre téléphone.

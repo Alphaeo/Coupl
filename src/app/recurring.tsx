@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Chip from '@/components/Chip';
 import IconBubble from '@/components/IconBubble';
+import OfferCard from '@/components/OfferCard';
 import { nameOf, useCouple } from '@/lib/couple';
 import { daysUntil, isoDay, parseDay } from '@/lib/dates';
 import { done as doneFeedback } from '@/lib/feedback';
@@ -11,6 +12,7 @@ import { euros, parseCents } from '@/lib/money';
 import { supabase, type Category, type Recurring } from '@/lib/supabase';
 import { itemMenu } from '@/lib/undo';
 import { c, f, s, type IconName } from '@/lib/ui';
+import { useOffers } from '@/lib/useOffers';
 import { useLive } from '@/lib/useLive';
 
 // Kind of subscription/contract: icon, and how many of the same kind start to look redundant.
@@ -38,6 +40,8 @@ export default function RecurringScreen() {
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [paidBy, setPaidBy] = useState(couple.me.user_id);
   const [error, setError] = useState<string | null>(null);
+  // At most one partner offer here, and only one tied to a kind of recurring expense the couple has.
+  const tip = useOffers().matched.find((m) => m.why && 'kind' in m.why);
 
   async function add() {
     const cents = parseCents(amount);
@@ -118,6 +122,7 @@ export default function RecurringScreen() {
         })}
       </View>
       {rows.length > 0 && <Text style={[s.muted, { textAlign: 'center' }]}>{t('recurringHint')}</Text>}
+      {tip && <OfferCard offer={tip.offer} why={tip.why} />}
 
       <View style={s.card}>
         <TextInput style={s.input} placeholder={t('labelPh')} placeholderTextColor={c.muted} value={label} onChangeText={setLabel} />
