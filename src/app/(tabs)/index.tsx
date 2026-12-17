@@ -132,7 +132,7 @@ export default function Home() {
             <View key={e.id} style={[s.row, i === Math.min(expenses.length, 3) - 1 && { borderBottomWidth: 0 }]}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={s.strong} numberOfLines={1}>{e.note || cats.find((k) => k.id === e.category_id)?.name || t('noCategory')}</Text>
-                <PersonTag couple={couple} userId={e.paid_by} />
+                <PersonTag couple={couple} userId={e.paid_by} none={t('formerMember')} />
               </View>
               <Text style={s.num}>{euros(e.amount_cents)}</Text>
             </View>

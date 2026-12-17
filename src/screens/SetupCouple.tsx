@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Logo from '@/components/Logo';
-import { t } from '@/lib/i18n';
+import { t, tk } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { c, s } from '@/lib/ui';
 
@@ -14,11 +14,13 @@ export default function SetupCouple({ onDone }: { onDone: () => void }) {
   async function run(rpc: 'create_couple' | 'join_couple') {
     if (!name.trim()) return setError(t('needName'));
     if (rpc === 'join_couple' && !code.trim()) return setError(t('needCode'));
-    const { error } = rpc === 'create_couple'
+    const { data, error } = rpc === 'create_couple'
       ? await supabase.rpc('create_couple', { member_name: name.trim() })
       : await supabase.rpc('join_couple', { code, member_name: name.trim() });
-    if (error) setError(error.message);
-    else onDone();
+    if (error) return setError(error.message);
+    // join_couple returns null on success, otherwise why: invalid, expired, full, too_many, already.
+    if (rpc === 'join_couple' && data) return setError(tk(`join.${data}`));
+    onDone();
   }
 
   return (

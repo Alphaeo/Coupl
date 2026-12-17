@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Logo from '@/components/Logo';
 import MenuItem from '@/components/MenuItem';
 import { useCouple } from '@/lib/couple';
-import { t } from '@/lib/i18n';
+import { locale, t } from '@/lib/i18n';
 import { supabase } from '@/lib/supabase';
 import { c, s } from '@/lib/ui';
 
@@ -26,6 +26,14 @@ export default function Menu() {
     Animated.timing(x, { toValue: 0, duration: 200, useNativeDriver: true }).start();
   }, [x]);
   const close = () => Animated.timing(x, { toValue: panel, duration: 160, useNativeDriver: true }).start(() => router.back());
+  // Invite codes last 48 h (009_hardening.sql); an expired one is replaced on demand.
+  const [now] = useState(() => Date.now());
+  const expired = !!couple.inviteExpiresAt && new Date(couple.inviteExpiresAt).getTime() < now;
+  const refreshCode = async () => {
+    const { error } = await supabase.rpc('refresh_invite');
+    if (error) return Alert.alert(error.message);
+    couple.reload?.();
+  };
   const open = (href: Href) => () => { router.back(); router.push(href); };
 
   // Required by Google Play. The Edge Function deletes the account (and the couple if the partner already left).
@@ -58,10 +66,17 @@ export default function Menu() {
             {!couple.partner && (
               <>
                 <Text style={s.muted}>{t('notJoined')}</Text>
-                <Text style={[s.hero, { letterSpacing: 6, color: c.accent }]}>{couple.inviteCode}</Text>
-                <Pressable style={s.button} onPress={() => Share.share({ message: t('invite', { c: couple.inviteCode }) })}>
-                  <Text style={s.buttonText}>{t('shareCode')}</Text>
-                </Pressable>
+                <Text style={[s.hero, { fontSize: 30, letterSpacing: 4, color: expired ? c.muted : c.accent }]}>{couple.inviteCode}</Text>
+                {couple.inviteExpiresAt && (
+                  <Text style={[s.muted, expired && { color: c.danger }]}>
+                    {expired ? t('codeExpired') : t('codeValidUntil', { d: new Date(couple.inviteExpiresAt).toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })}
+                  </Text>
+                )}
+                {expired
+                  ? <Pressable style={s.button} onPress={refreshCode}><Text style={s.buttonText}>{t('newCode')}</Text></Pressable>
+                  : <Pressable style={s.button} onPress={() => Share.share({ message: t('invite', { c: couple.inviteCode }) })}>
+                      <Text style={s.buttonText}>{t('shareCode')}</Text>
+                    </Pressable>}
                 <Text style={s.link} onPress={couple.reload}>{t('refresh')}</Text>
               </>
             )}

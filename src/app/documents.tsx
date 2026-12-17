@@ -13,7 +13,7 @@ import { done as doneFeedback, thud } from '@/lib/feedback';
 import { locale, t, tk } from '@/lib/i18n';
 import { newId } from '@/lib/outbox';
 import { supabase, type Doc } from '@/lib/supabase';
-import { itemMenu } from '@/lib/undo';
+import { itemMenu, save } from '@/lib/undo';
 import { c, f, s, type IconName } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
 
@@ -85,7 +85,7 @@ export default function Documents() {
     { text: t('delete'), style: 'destructive', onPress: async () => {
       thud();
       if (d.path) await supabase.storage.from('documents').remove([d.path]);
-      supabase.from('documents').delete().eq('id', d.id).then();
+      save(supabase.from('documents').delete().eq('id', d.id));
     } },
   ]);
 

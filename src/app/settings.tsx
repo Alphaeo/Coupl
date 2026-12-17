@@ -10,6 +10,7 @@ import { setNotifEnabled, useNotifEnabled } from '@/lib/notify';
 import { supabase, type CoupleSettings } from '@/lib/supabase';
 import { c, s, type ThemePref, getThemePref, setThemePref } from '@/lib/ui';
 import { setPersonalOffers, usePersonalOffers } from '@/lib/useOffers';
+import { save } from '@/lib/undo';
 import { useLive } from '@/lib/useLive';
 
 // Profile, appearance, notifications, expense split and the couple code.
@@ -25,7 +26,7 @@ export default function Settings() {
   const myPct = split ? (split.split_owner === couple.me.user_id ? split.split_pct : 100 - split.split_pct) : 50;
   const [pct, setPct] = useState<string | null>(null); // null = show the saved value
 
-  const saveSplit = (fields: Partial<Split>) => supabase.from('couples').update(fields).eq('id', couple.coupleId).then();
+  const saveSplit = (fields: Partial<Split>) => save(supabase.from('couples').update(fields).eq('id', couple.coupleId));
   function savePct() {
     const n = Number(pct);
     if (pct !== null && Number.isInteger(n) && n >= 0 && n <= 100) saveSplit({ split_mode: 'custom', split_pct: n, split_owner: couple.me.user_id });

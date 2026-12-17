@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Chip from '@/components/Chip';
 import IconBubble from '@/components/IconBubble';
 import OfferCard from '@/components/OfferCard';
-import { nameOf, useCouple } from '@/lib/couple';
+import { payerOf, useCouple } from '@/lib/couple';
 import { daysUntil, isoDay, parseDay } from '@/lib/dates';
 import { done as doneFeedback } from '@/lib/feedback';
 import { locale, t, tk } from '@/lib/i18n';
@@ -101,7 +101,7 @@ export default function RecurringScreen() {
                 <IconBubble name={r.kind !== 'other' ? SUB_KINDS[r.kind]?.icon ?? 'repeat-outline' : (catOf(r.category_id)?.icon ?? 'repeat-outline') as IconName} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.strong} numberOfLines={1}>{r.label}</Text>
-                  <Text style={s.muted}>{t('everyMonthOn', { d: r.day })} · {nameOf(couple, r.paid_by)}</Text>
+                  <Text style={s.muted}>{t('everyMonthOn', { d: r.day })} · {payerOf(couple, r.paid_by)}</Text>
                   {left !== null && (
                     <Text style={[s.muted, left <= 60 && { color: c.warning, fontFamily: f.bodyBold }]}>
                       {left < 0 ? t('commitmentOver') : t('commitmentUntil', { d: shortDate(r.ends_on!) })}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Animated, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Rings } from '@/components/Logo';
-import { colorOf, nameOf, useCouple } from '@/lib/couple';
+import { colorOf, payerOf, useCouple } from '@/lib/couple';
 import { isoDay } from '@/lib/dates';
 import { locale, t } from '@/lib/i18n';
 import { euros } from '@/lib/money';
@@ -92,7 +92,7 @@ export default function Recap() {
       <Big>{euros(biggest.amount_cents)}</Big>
       <Line>{[biggest.note || cats.find((k) => k.id === biggest.category_id)?.name,
         new Date(biggest.spent_on + 'T00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'long' }),
-        nameOf(couple, biggest.paid_by)].filter(Boolean).join(' · ')}</Line>
+        payerOf(couple, biggest.paid_by)].filter(Boolean).join(' · ')}</Line>
     </> }] : []),
     ...(total && people.length > 1 ? [{ body: <>
       <Kicker icon="people-outline">{t('recapWhoPaid')}</Kicker>

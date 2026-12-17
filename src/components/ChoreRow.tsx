@@ -6,7 +6,7 @@ import { weekIndex, weekStart } from '@/lib/dates';
 import { done as doneFeedback, tick } from '@/lib/feedback';
 import { t } from '@/lib/i18n';
 import { supabase, type Chore } from '@/lib/supabase';
-import { itemMenu } from '@/lib/undo';
+import { itemMenu, save } from '@/lib/undo';
 import { c, f, s, type IconName } from '@/lib/ui';
 
 // Each chore category gets its own muted hue so tiles are scannable at a glance.
@@ -31,7 +31,7 @@ export default function ChoreRow({ ch, couple, onAccent, last }: { ch: Chore; co
   const color = colorOf(couple, who);
   const toggle = () => {
     if (done) tick(); else doneFeedback();
-    supabase.from('chores').update({ done_at: done ? null : new Date().toISOString() }).eq('id', ch.id).then();
+    save(supabase.from('chores').update({ done_at: done ? null : new Date().toISOString() }).eq('id', ch.id));
   };
   // Tap on the name cycles who's assigned this week: nobody -> me -> partner -> nobody.
   const cycle = () => {
@@ -41,7 +41,7 @@ export default function ChoreRow({ ch, couple, onAccent, last }: { ch: Chore; co
     // A rotating chore stores the even-week assignee: on odd weeks, store the other person.
     const flip = ch.weekly && ch.rotate && wanted && couple.partner && week % 2 === 1;
     const stored = flip ? (wanted === couple.me.user_id ? couple.partner!.user_id : couple.me.user_id) : wanted;
-    supabase.from('chores').update({ assigned_to: stored }).eq('id', ch.id).then();
+    save(supabase.from('chores').update({ assigned_to: stored }).eq('id', ch.id));
   };
   return (
     <View style={[s.row, { borderColor: onAccent ? 'rgba(255,255,255,0.2)' : c.line }, last && { borderBottomWidth: 0 }]}>

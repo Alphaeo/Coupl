@@ -60,5 +60,8 @@ assert.deepEqual(matched[0].why, { kind: 'energy' }); // 60 + 50 € >= 100 €
 assert.deepEqual(matched[1].why, { category: 'Courses' }); // case-insensitive
 assert.equal(matched[3].why, null); // 110 € < 200 €
 
+// An expense paid by a former member (deleted account) no longer counts in the balance.
+assert.equal(balance([{ id: '1', paid_by: null, amount_cents: 5000, category_id: null, note: null, spent_on: '2026-01-01' }], 'me'), 0);
+
 console.log('lib ok');
 

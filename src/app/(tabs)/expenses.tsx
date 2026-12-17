@@ -8,7 +8,7 @@ import IconBubble from '@/components/IconBubble';
 import PersonTag from '@/components/PersonTag';
 import Progress from '@/components/Progress';
 import Skeleton from '@/components/Skeleton';
-import { nameOf, useCouple } from '@/lib/couple';
+import { payerOf, useCouple } from '@/lib/couple';
 import { done as doneFeedback } from '@/lib/feedback';
 import { isoDay } from '@/lib/dates';
 import { locale, t } from '@/lib/i18n';
@@ -16,6 +16,7 @@ import { balance, euros, myShare } from '@/lib/money';
 import { usePending } from '@/lib/outbox';
 import { supabase, type Category, type CoupleSettings, type Expense, type Member } from '@/lib/supabase';
 import { c, f, s, type IconName } from '@/lib/ui';
+import { save } from '@/lib/undo';
 import { useLive } from '@/lib/useLive';
 
 const Bar = ({ ratio, over }: { ratio: number; over: boolean }) => <Progress ratio={ratio} color={over ? c.danger : c.accent} />;
@@ -116,7 +117,7 @@ export default function Expenses() {
   const exportCsv = () => {
     const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
     const lines = shown.map((e) => [e.spent_on, (e.amount_cents / 100).toFixed(2).replace('.', ','),
-      cell(catOf(e.category_id)?.name ?? ''), cell(nameOf(couple, e.paid_by)), cell(e.note ?? '')].join(';'));
+      cell(catOf(e.category_id)?.name ?? ''), cell(payerOf(couple, e.paid_by)), cell(e.note ?? '')].join(';'));
     Share.share({ title: `Coupl ${monthName}`, message: [t('csvHeader'), ...lines].join('\n') });
   };
 
@@ -125,7 +126,7 @@ export default function Expenses() {
     { text: t('confirm'), onPress: () => {
       // ponytail: client clock; an expense created in the same seconds could land on the wrong side.
       doneFeedback();
-      supabase.from('couples').update({ settled_at: new Date().toISOString() }).eq('id', couple.coupleId).then();
+      save(supabase.from('couples').update({ settled_at: new Date().toISOString() }).eq('id', couple.coupleId));
     } },
   ]);
 
@@ -235,7 +236,7 @@ export default function Expenses() {
                 <View style={{ flex: 1 }}>
                   <Text style={s.strong} numberOfLines={1}>{e.note || k?.name || t('noCategory')}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <PersonTag couple={couple} userId={e.paid_by} />
+                    <PersonTag couple={couple} userId={e.paid_by} none={t('formerMember')} />
                     <Text style={s.muted}>· {shortDate(e.spent_on)}</Text>
                   </View>
                 </View>

@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { Alert } from 'react-native';
 import { thud } from './feedback';
 import { t } from './i18n';
+import { isOffline } from './outbox';
 import { supabase } from './supabase';
 
 type Row = { id: string } & Record<string, unknown>;
@@ -37,6 +38,15 @@ export async function undo() {
   const p = pending;
   set(null);
   await p?.restore();
+}
+
+// For quick writes (tick, toggle, amount): a failure is shown instead of being silently lost.
+export function save(p: PromiseLike<{ error: { message: string } | null }>) {
+  p.then(({ error }) => {
+    if (!error) return;
+    thud();
+    Alert.alert(t('saveFailed'), isOffline(error) ? t('saveOffline') : error.message);
+  });
 }
 
 // Long-press menu shared by every list: edit (generic /edit screen) or delete with undo.

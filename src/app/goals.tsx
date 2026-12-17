@@ -10,7 +10,7 @@ import { locale, t } from '@/lib/i18n';
 import { euros, parseCents } from '@/lib/money';
 import { supabase, type Goal, type GoalDeposit } from '@/lib/supabase';
 import { c, s } from '@/lib/ui';
-import { itemMenu } from '@/lib/undo';
+import { itemMenu, save } from '@/lib/undo';
 import { useLive } from '@/lib/useLive';
 
 // Months left until the due date, counting the current one (min 1).
@@ -29,7 +29,7 @@ function GoalCard({ goal, deposits, couple }: { goal: Goal; deposits: GoalDeposi
   const deposit = (cents: number | null) => {
     if (!cents) return;
     doneFeedback();
-    supabase.from('goal_deposits').insert({ couple_id: couple.coupleId, goal_id: goal.id, member_id: couple.me.user_id, amount_cents: cents }).then();
+    save(supabase.from('goal_deposits').insert({ couple_id: couple.coupleId, goal_id: goal.id, member_id: couple.me.user_id, amount_cents: cents }));
     setCustom('');
   };
 

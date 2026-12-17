@@ -18,7 +18,7 @@ export default {
         await admin.from('couples').delete().eq('id', me.couple_id); // cascade: every row of the couple
       }
     }
-    // members.user_id cascades from auth.users: the expenses this person paid go with them.
+    // members.user_id cascades from auth.users; their expenses stay for the partner with paid_by = null (009_hardening.sql).
     const { error } = await admin.auth.admin.deleteUser(user.id);
     if (error) return Response.json({ error: error.message }, { status: 500 });
     return Response.json({ ok: true });

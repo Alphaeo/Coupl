@@ -28,6 +28,9 @@ export function myShare(split: Split, me: string, mySalary: number, partnerSalar
 // > 0: `me` is owed that amount by the partner; < 0: `me` owes it.
 export function balance(expenses: Expense[], me: string, share = 0.5): number {
   let b = 0;
-  for (const e of expenses) b += e.paid_by === me ? e.amount_cents * (1 - share) : -e.amount_cents * share;
+  for (const e of expenses) {
+    if (!e.paid_by) continue; // paid by a former member: nobody owes it anymore
+    b += e.paid_by === me ? e.amount_cents * (1 - share) : -e.amount_cents * share;
+  }
   return Math.round(b);
 }

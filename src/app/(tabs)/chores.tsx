@@ -11,7 +11,7 @@ import { useCouple } from '@/lib/couple';
 import { done as doneFeedback, tick } from '@/lib/feedback';
 import { t as tr, tk } from '@/lib/i18n';
 import { supabase, type Chore, type Grocery } from '@/lib/supabase';
-import { removeWithUndo } from '@/lib/undo';
+import { removeWithUndo, save } from '@/lib/undo';
 import { c, f, s } from '@/lib/ui';
 import { useLive } from '@/lib/useLive';
 
@@ -31,7 +31,7 @@ function GroceryList({ items, coupleId }: { items: Grocery[]; coupleId: string }
       {items.length === 0 && <EmptyState icon="basket-outline" text={tr('groceriesEmpty')} />}
       {sorted.map((g, i) => (
         <Pressable key={g.id} style={[s.row, i === sorted.length - 1 && { borderBottomWidth: 0 }]}
-          onPress={() => { tick(); supabase.from('groceries').update({ done: !g.done }).eq('id', g.id).then(); }}
+          onPress={() => { tick(); save(supabase.from('groceries').update({ done: !g.done }).eq('id', g.id)); }}
           onLongPress={() => removeWithUndo('groceries', g, g.item)}
           accessibilityRole="checkbox" accessibilityState={{ checked: g.done }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -44,7 +44,7 @@ function GroceryList({ items, coupleId }: { items: Grocery[]; coupleId: string }
         placeholder={tr('groceriesPh')} placeholderTextColor={c.muted} value={text} onChangeText={setText} />
       <Pressable style={[s.button, { marginTop: 12 }]} onPress={add}><Text style={s.buttonText}>{tr('addItems')}</Text></Pressable>
       {items.some((g) => g.done) && (
-        <Text style={s.link} onPress={() => supabase.from('groceries').delete().eq('done', true).then()}>{tr('clearDone')}</Text>
+        <Text style={s.link} onPress={() => save(supabase.from('groceries').delete().eq('done', true))}>{tr('clearDone')}</Text>
       )}
     </View>
   );

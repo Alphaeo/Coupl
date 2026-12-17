@@ -11,7 +11,7 @@ import { tk, t } from '@/lib/i18n';
 import { euros, parseCents } from '@/lib/money';
 import { supabase, type Category, type Member, type Recurring } from '@/lib/supabase';
 import { c, f, s, type IconName } from '@/lib/ui';
-import { itemMenu } from '@/lib/undo';
+import { itemMenu, save } from '@/lib/undo';
 import { useLive } from '@/lib/useLive';
 
 // Suggested names are created in the current language; once created they are the couple's own text.
@@ -58,7 +58,7 @@ export default function Budget() {
 
   const addCategory = (icon: IconName, n: string) => {
     if (!n.trim()) return;
-    supabase.from('budget_categories').insert({ couple_id: couple.coupleId, name: n.trim(), icon }).then();
+    save(supabase.from('budget_categories').insert({ couple_id: couple.coupleId, name: n.trim(), icon }));
   };
 
   return (
@@ -89,7 +89,7 @@ export default function Budget() {
           <View key={m.user_id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={s.strong}>{m.name}{m.user_id === couple.me.user_id ? t('youSuffix') : ''}</Text>
             <AmountInput key={m.salary_cents} cents={m.salary_cents} editable={m.user_id === couple.me.user_id}
-              onSave={(v) => supabase.from('members').update({ salary_cents: v }).eq('user_id', m.user_id).then()} />
+              onSave={(v) => save(supabase.from('members').update({ salary_cents: v }).eq('user_id', m.user_id))} />
           </View>
         ))}
       </View>
@@ -112,7 +112,7 @@ export default function Budget() {
               <Text style={s.strong} numberOfLines={1}>{k.name}</Text>
             </View>
             <AmountInput key={k.limit_cents} cents={k.limit_cents}
-              onSave={(v) => supabase.from('budget_categories').update({ limit_cents: v }).eq('id', k.id).then()} />
+              onSave={(v) => save(supabase.from('budget_categories').update({ limit_cents: v }).eq('id', k.id))} />
           </Pressable>
         ))}
       </View>

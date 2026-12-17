@@ -66,7 +66,7 @@ export default function RootLayout() {
     if (!session) return;
     Promise.all([
       supabase.from('members').select('*'), // '*': a column added by a migration not yet run must not break sign-in
-      supabase.from('couples').select('id, invite_code'),
+      supabase.from('couples').select('*'),
     ]).then(([{ data: members, error: e1 }, { data: couples, error: e2 }]) => {
       // A failed query is not "no couple yet": never send someone already paired to the join screen.
       const error = e1 ?? e2;
@@ -76,6 +76,7 @@ export default function RootLayout() {
       setCouple(me && couples?.[0] ? {
         coupleId: me.couple_id,
         inviteCode: couples[0].invite_code,
+        inviteExpiresAt: couples[0].invite_expires_at,
         me,
         partner: members!.find((m) => m.user_id !== me.user_id),
       } : null);

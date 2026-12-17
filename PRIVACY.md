@@ -48,7 +48,8 @@ Ils peuvent être désactivés à tout moment dans le menu.
 
 Les données sont conservées tant que le compte existe.
 Vous pouvez supprimer votre compte à tout moment depuis l'application : **Menu → Supprimer mon compte**.
-Cela supprime votre compte et les dépenses que vous avez payées. Si votre partenaire a déjà supprimé son compte,
+Cela supprime votre compte, votre prénom et vos revenus ; les dépenses communes que vous avez saisies restent visibles
+pour votre partenaire, sans votre nom (« ancien membre »). Si votre partenaire a déjà supprimé son compte,
 tout l'espace du couple est supprimé (dépenses, tâches, agenda, documents et fichiers).
 
 ## Vos droits
