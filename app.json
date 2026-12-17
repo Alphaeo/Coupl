@@ -17,7 +17,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.coupl.app"
+      "package": "com.coupl.app",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -38,7 +44,8 @@
         "expo-image-picker",
         {
           "cameraPermission": "Coupl utilise l'appareil photo pour lire vos tickets de caisse.",
-          "photosPermission": "Coupl lit la photo d'un ticket de caisse que vous choisissez."
+          "photosPermission": "Coupl lit la photo d'un ticket de caisse que vous choisissez.",
+          "microphonePermission": false
         }
       ]
     ],

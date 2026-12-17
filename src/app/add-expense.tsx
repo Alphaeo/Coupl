@@ -6,6 +6,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Chip from '@/components/Chip';
 import { useCouple } from '@/lib/couple';
+import { isoDay } from '@/lib/dates';
 import { done as doneFeedback, thud } from '@/lib/feedback';
 import { locale, t } from '@/lib/i18n';
 import { parseCents } from '@/lib/money';
@@ -76,7 +77,9 @@ export default function AddExpense() {
   async function save() {
     const cents = parseCents(amount);
     if (!cents) return setError(t('badAmount'));
-    const fields = { paid_by: paidBy, amount_cents: cents, category_id: categoryId, note: note.trim() || null, ...(spentOn ? { spent_on: spentOn } : {}) };
+    const fields = { paid_by: paidBy, amount_cents: cents, category_id: categoryId, note: note.trim() || null,
+      // Local date: the DB default (current_date) is UTC and files a late-night expense on the previous day.
+      ...(spentOn || !id ? { spent_on: spentOn ?? isoDay(new Date()) } : {}) };
     const { error } = id
       ? await supabase.from('expenses').update(fields).eq('id', id)
       : await supabase.from('expenses').insert({ ...fields, couple_id: couple.coupleId });
